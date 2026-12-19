@@ -66,7 +66,10 @@ export default function AdminPage() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [orderReviewMessage, setOrderReviewMessage] = useState("");
+  const [orderReviewMessage, setOrderReviewMessage] = useState<{
+    orderId: string;
+    text: string;
+  } | null>(null);
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -270,7 +273,7 @@ export default function AdminPage() {
 
   async function reviewOrder(orderId: string, decision: "aprobado" | "rechazado") {
     setReviewingOrderId(orderId);
-    setOrderReviewMessage("");
+    setOrderReviewMessage(null);
     setMessage("");
     try {
       const {
@@ -291,9 +294,10 @@ export default function AdminPage() {
       });
 
       if (error) {
-        setOrderReviewMessage(
-          `No se pudo actualizar el pedido: ${error.message}`
-        );
+        setOrderReviewMessage({
+          orderId,
+          text: `No se pudo actualizar el pedido: ${error.message}`,
+        });
         return;
       }
 
@@ -310,19 +314,22 @@ export default function AdminPage() {
         );
       }
 
-      setOrderReviewMessage(
-        decision === "aprobado"
-          ? "Pedido aprobado."
-          : "Pedido rechazado y unidades devueltas al inventario."
-      );
+      setOrderReviewMessage({
+        orderId,
+        text:
+          decision === "aprobado"
+            ? "Pedido aprobado."
+            : "Pedido rechazado y unidades devueltas al inventario.",
+      });
       await loadData();
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Error desconocido.";
       console.error("No se pudo actualizar el pedido:", error);
-      setOrderReviewMessage(
-        `No se pudo actualizar el pedido: ${errorMessage}`
-      );
+      setOrderReviewMessage({
+        orderId,
+        text: `No se pudo actualizar el pedido: ${errorMessage}`,
+      });
     } finally {
       setReviewingOrderId(null);
     }
@@ -959,11 +966,6 @@ export default function AdminPage() {
           <h2 style={styles.subtitle}>
             Compras realizadas ({orders.length})
           </h2>
-          {orderReviewMessage && (
-            <p style={styles.message} role="status">
-              {orderReviewMessage}
-            </p>
-          )}
           <div style={styles.notificationSettings}>
             <button
               style={styles.notificationButton}
@@ -1156,6 +1158,11 @@ export default function AdminPage() {
                           </>
                         )}
                       </div>
+                      {orderReviewMessage?.orderId === order.id && (
+                        <p style={styles.message} role="status">
+                          {orderReviewMessage.text}
+                        </p>
+                      )}
                     </div>
                   </footer>
                 </article>
