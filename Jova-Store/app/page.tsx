@@ -625,14 +625,29 @@ export default function Home() {
         <div className="step-grid">
           <article>
             <b>01</b>
-            <span>⌕</span>
+            <span className="step-icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 4 4" />
+              </svg>
+            </span>
             <h3>Elige tu Funko</h3>
             <p>Busca tu personaje favorito en nuestro catálogo.</p>
           </article>
 
           <article>
             <b>02</b>
-            <span>◉</span>
+            <span className="step-icon">
+              <WhatsAppIcon />
+            </span>
             <h3>Escríbenos</h3>
             <p>
               Presiona “Pedir” y confirma la disponibilidad por WhatsApp.
@@ -641,7 +656,20 @@ export default function Home() {
 
           <article>
             <b>03</b>
-            <span>▣</span>
+            <span className="step-icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="m3.5 7 8.5-4 8.5 4v10l-8.5 4-8.5-4V7Z" />
+                <path d="m3.5 7 8.5 4 8.5-4M12 11v10M7.3 5.2l9.4 4.4" />
+              </svg>
+            </span>
             <h3>Recíbelo</h3>
             <p>
               Coordinamos el pago y el envío seguro a tu ciudad.
