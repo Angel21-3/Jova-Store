@@ -1,0 +1,4 @@
+project_id = "urupggabwrlhiwfcoebr"
+
+[functions.welcome-email]
+verify_jwt = true

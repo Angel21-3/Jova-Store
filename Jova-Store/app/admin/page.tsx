@@ -1,0 +1,1434 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { createClient } from "../../utils/supabase/client";
+import { formatOrderNumber } from "../../utils/order-number";
+import { formatShippingCost } from "../../utils/shipping";
+
+type Product = {
+  id: string;
+  name: string;
+  price: number | string;
+  category: string;
+  status: string;
+  image_url: string;
+  visible: boolean;
+  stock_quantity?: number;
+};
+
+type Category = {
+  id: string;
+  name: string;
+};
+
+type Order = {
+  id: string;
+  order_sequence: number | string;
+  total: number;
+  shipping_cost: number;
+  status: string;
+  source: string;
+  payment_method: string;
+  first_name: string | null;
+  last_name: string | null;
+  cedula: string | null;
+  phone: string | null;
+  city: string | null;
+  address: string | null;
+  created_at: string;
+  receipt_path: string | null;
+  receipt_url?: string;
+  order_items: {
+    product_name: string;
+    quantity: number;
+    subtotal: number;
+  }[];
+};
+
+export default function AdminPage() {
+  const [supabase] = useState(() => createClient());
+  const knownOrderIds = useRef<Set<string> | null>(null);
+
+  const [authenticated, setAuthenticated] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [reviewingOrderId, setReviewingOrderId] = useState<string | null>(null);
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | "unsupported"
+  >("default");
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [category, setCategory] = useState("Otros");
+  const [status, setStatus] = useState("En stock");
+  const [stockQuantity, setStockQuantity] = useState("1");
+  const [image, setImage] = useState<File | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [currentImage, setCurrentImage] = useState("");
+
+  const [newCategory, setNewCategory] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadOrders = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("orders")
+      .select(
+        "id,order_sequence,total,shipping_cost,status,source,payment_method,first_name,last_name,cedula,phone,city,address,created_at,receipt_path,order_items(product_name,quantity,subtotal)"
+      )
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      setMessage(`No se pudieron cargar los pedidos: ${error.message}`);
+      return;
+    }
+
+    const loadedOrders = data ?? [];
+    const previousIds = knownOrderIds.current;
+    if (
+      previousIds &&
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      for (const order of loadedOrders) {
+        if (order.status !== "pendiente" || previousIds.has(order.id)) continue;
+        const notification = new Notification(
+          `Nuevo pedido ${formatOrderNumber(order.order_sequence)}`,
+          {
+            body: `Total: $${Number(order.total).toFixed(2)}. Revisa el comprobante en Administración.`,
+            tag: order.id,
+          }
+        );
+        notification.onclick = () => {
+          window.focus();
+          notification.close();
+        };
+      }
+    }
+    knownOrderIds.current = new Set(loadedOrders.map((order) => order.id));
+
+    const ordersWithReceipts = await Promise.all(
+      loadedOrders.map(async (order) => {
+        if (!order.receipt_path) return order;
+        const { data: receipt, error: receiptError } = await supabase.storage
+          .from("order-receipts")
+          .createSignedUrl(order.receipt_path, 3600);
+
+        if (receiptError) {
+          setMessage(
+            `No se pudo abrir el comprobante del pedido ${order.id.slice(0, 8)}: ${receiptError.message}`
+          );
+          return order;
+        }
+        return { ...order, receipt_url: receipt.signedUrl };
+      })
+    );
+    setOrders(ordersWithReceipts);
+  }, [supabase]);
+
+  const loadData = useCallback(async () => {
+    const [productsResult, categoriesResult] = await Promise.all([
+      supabase
+        .from("products")
+        .select("*")
+        .order("created_at", { ascending: false }),
+
+      supabase
+        .from("categories")
+        .select("*")
+        .order("name", { ascending: true }),
+    ]);
+
+    if (productsResult.data) {
+      setProducts(productsResult.data);
+    }
+
+    if (categoriesResult.data) {
+      setCategories(categoriesResult.data);
+    }
+
+    await loadOrders();
+  }, [loadOrders, supabase]);
+
+  const checkUser = useCallback(async () => {
+    const { data, error } = await supabase.auth.getUser();
+
+    setNotificationPermission(
+      "Notification" in window ? Notification.permission : "unsupported"
+    );
+
+    if (error && error.name !== "AuthSessionMissingError") {
+      setMessage(`No se pudo verificar la sesión: ${error.message}`);
+    } else if (data.user?.app_metadata.role === "admin") {
+      setEmail(data.user.email ?? "");
+      setAuthenticated(true);
+      await loadData();
+    } else if (data.user) {
+      setMessage("Esta cuenta no tiene permisos de administrador.");
+    }
+
+    setLoading(false);
+  }, [loadData, supabase]);
+
+  useEffect(() => {
+    // Load the existing Supabase session when the admin screen mounts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void checkUser();
+  }, [checkUser]);
+
+  useEffect(() => {
+    if (!authenticated) return;
+    const timer = window.setInterval(() => {
+      void loadOrders();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [authenticated, loadOrders]);
+
+  async function enableBrowserNotifications() {
+    if (!("Notification" in window)) {
+      setNotificationPermission("unsupported");
+      setMessage("Este navegador no admite notificaciones.");
+      return;
+    }
+
+    const permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
+    if (permission === "granted") {
+      setMessage("Avisos activados. Te notificaremos cuando llegue un pedido.");
+      new Notification("Avisos de Jova Store activados", {
+        body: "Recibirás un aviso mientras Administración esté abierta.",
+      });
+    } else {
+      setMessage(
+        "No se activaron los avisos. Permite las notificaciones de este sitio en la configuración del navegador."
+      );
+    }
+  }
+
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("Ingresando...");
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      setMessage("Correo o contraseña incorrectos.");
+      return;
+    }
+
+    if (data.user.app_metadata.role !== "admin") {
+      await supabase.auth.signOut();
+      setMessage("Esta cuenta no tiene permisos de administrador.");
+      return;
+    }
+
+    setAuthenticated(true);
+    setMessage("");
+    await loadData();
+  }
+
+  async function sendPasswordResetLink() {
+    const resetEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail)) {
+      setMessage(
+        "Escribe el correo completo del administrador, por ejemplo nombre@dominio.com."
+      );
+      return;
+    }
+
+    setSaving(true);
+    setMessage("");
+    const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
+      redirectTo: `${window.location.origin}/cuenta?actualizar=1&volver=admin`,
+    });
+
+    if (error) {
+      setMessage(`No se pudo enviar el enlace: ${error.message}`);
+    } else {
+      setMessage(
+        "Si el correo está registrado, recibirás un enlace para cambiar la contraseña. Revisa también el correo no deseado."
+      );
+    }
+    setSaving(false);
+  }
+
+  async function reviewOrder(orderId: string, decision: "aprobado" | "rechazado") {
+    setReviewingOrderId(orderId);
+    setMessage("");
+    try {
+      const { error } = await supabase.rpc("review_order", {
+        p_order_id: orderId,
+        p_decision: decision,
+      });
+
+      if (error) {
+        setMessage(`No se pudo actualizar el pedido: ${error.message}`);
+        return;
+      }
+
+      setMessage(
+        decision === "aprobado"
+          ? "Pedido aprobado."
+          : "Pedido rechazado y unidades devueltas al inventario."
+      );
+      await loadData();
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "Error desconocido.";
+      console.error("No se pudo actualizar el pedido:", error);
+      setMessage(`No se pudo actualizar el pedido: ${errorMessage}`);
+    } finally {
+      setReviewingOrderId(null);
+    }
+  }
+
+  async function logout() {
+    await supabase.auth.signOut();
+    setAuthenticated(false);
+  }
+
+  async function addCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const cleanName = newCategory.trim();
+
+    if (!cleanName) {
+      return;
+    }
+
+    const { error } = await supabase
+      .from("categories")
+      .insert({ name: cleanName });
+
+    if (error) {
+      setMessage("Esa categoría ya existe.");
+      return;
+    }
+
+    setCategory(cleanName);
+    setNewCategory("");
+    setMessage("Categoría creada correctamente.");
+    await loadData();
+  }
+
+  async function compressImage(file: File): Promise<Blob> {
+    const bitmap = await createImageBitmap(file);
+    const maximumSize = 1200;
+
+    const scale = Math.min(
+      maximumSize / bitmap.width,
+      maximumSize / bitmap.height,
+      1
+    );
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      throw new Error("No se pudo procesar la fotografía.");
+    }
+
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error("No se pudo convertir la fotografía."));
+          }
+        },
+        "image/webp",
+        0.82
+      );
+    });
+  }
+
+  async function uploadImage(file: File) {
+    const compressedImage = await compressImage(file);
+
+    const imageName = `${crypto.randomUUID()}.webp`;
+
+    const { error } = await supabase.storage
+      .from("product-images")
+      .upload(imageName, compressedImage, {
+        contentType: "image/webp",
+      });
+
+    if (error) {
+      throw error;
+    }
+
+    const { data } = supabase.storage
+      .from("product-images")
+      .getPublicUrl(imageName);
+
+    return {
+      imageName,
+      publicUrl: data.publicUrl,
+    };
+  }
+
+  async function saveProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!editingId && !image) {
+      setMessage("Debes seleccionar una fotografía.");
+      return;
+    }
+
+    setSaving(true);
+    setMessage(
+      editingId ? "Guardando cambios..." : "Publicando producto..."
+    );
+
+    let newImageName = "";
+    let finalImageUrl = currentImage;
+
+    try {
+      if (image) {
+        const uploadedImage = await uploadImage(image);
+        newImageName = uploadedImage.imageName;
+        finalImageUrl = uploadedImage.publicUrl;
+      }
+
+      if (editingId) {
+        const { error } = await supabase
+          .from("products")
+          .update({
+            name,
+            price: Number(price),
+            category,
+            status,
+            image_url: finalImageUrl,
+            stock_quantity: Math.max(0, Number(stockQuantity)),
+          })
+          .eq("id", editingId);
+
+        if (error) {
+          throw error;
+        }
+
+        if (image && currentImage) {
+          await removeStorageImage(currentImage);
+        }
+
+        setMessage("Producto editado correctamente.");
+      } else {
+        const { error } = await supabase
+          .from("products")
+          .insert({
+            name,
+            price: Number(price),
+            category,
+            status,
+            image_url: finalImageUrl,
+            visible: true,
+            stock_quantity: Math.max(0, Number(stockQuantity)),
+          });
+
+        if (error) {
+          if (newImageName) {
+            await supabase.storage
+              .from("product-images")
+              .remove([newImageName]);
+          }
+
+          throw error;
+        }
+
+        setMessage("Producto publicado correctamente.");
+      }
+
+      resetForm();
+      await loadData();
+    } catch (error) {
+      console.error(error);
+
+      const errorMessage =
+        error &&
+        typeof error === "object" &&
+        "message" in error
+          ? String(error.message)
+          : "Error desconocido";
+
+      setMessage(`No se pudo guardar: ${errorMessage}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function editProduct(product: Product) {
+    setEditingId(product.id);
+    setName(product.name);
+    setPrice(String(product.price));
+    setCategory(product.category);
+    setStatus(product.status);
+    setStockQuantity(
+      String(
+        typeof product.stock_quantity === "number"
+          ? product.stock_quantity
+          : product.status === "Bajo pedido"
+            ? 0
+            : 1
+      )
+    );
+    setCurrentImage(product.image_url);
+    setImage(null);
+    setMessage("Editando producto.");
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }
+
+  function resetForm() {
+    setEditingId(null);
+    setName("");
+    setPrice("");
+    setCategory("Otros");
+    setStatus("En stock");
+    setStockQuantity("1");
+    setCurrentImage("");
+    setImage(null);
+
+    const fileInput = document.getElementById(
+      "product-image"
+    ) as HTMLInputElement | null;
+
+    if (fileInput) {
+      fileInput.value = "";
+    }
+  }
+
+  async function toggleVisibility(product: Product) {
+    const newVisibility = !product.visible;
+
+    const { error } = await supabase
+      .from("products")
+      .update({ visible: newVisibility })
+      .eq("id", product.id);
+
+    if (error) {
+      setMessage("No se pudo cambiar la visibilidad.");
+      return;
+    }
+
+    setMessage(
+      newVisibility
+        ? "El producto volvió a mostrarse."
+        : "El producto fue ocultado de la tienda."
+    );
+
+    await loadData();
+  }
+
+  async function removeStorageImage(imageUrl: string) {
+    const imagePath = imageUrl.split("/product-images/")[1];
+
+    if (imagePath) {
+      await supabase.storage
+        .from("product-images")
+        .remove([decodeURIComponent(imagePath)]);
+    }
+  }
+
+  async function deleteProduct(product: Product) {
+    const confirmed = window.confirm(
+      `¿Seguro que quieres eliminar ${product.name}?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    const { error } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", product.id);
+
+    if (error) {
+      setMessage("No se pudo eliminar el producto.");
+      return;
+    }
+
+    await removeStorageImage(product.image_url);
+
+    setMessage("Producto eliminado definitivamente.");
+    await loadData();
+  }
+
+  if (loading) {
+    return <main style={styles.center}>Cargando...</main>;
+  }
+
+  if (!authenticated) {
+    return (
+      <main style={styles.center}>
+        <form style={styles.loginCard} onSubmit={login}>
+          <div style={styles.loginBrand}>
+            <img
+              src="/jova-logo.png"
+              alt="Jova Store"
+              style={styles.logo}
+            />
+
+            <strong style={styles.brandText}>
+              JOVA <span style={styles.purple}>STORE</span>
+            </strong>
+          </div>
+
+          <h1 style={styles.title}>Administrar productos</h1>
+
+          <p style={styles.description}>
+            Ingresa con tu usuario de administrador.
+          </p>
+
+          <label style={styles.field}>
+            Correo
+            <input
+              style={styles.input}
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </label>
+
+          <label style={styles.field}>
+            Contraseña
+            <input
+              style={styles.input}
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </label>
+
+          <button style={styles.primaryButton} type="submit">
+            Iniciar sesión
+          </button>
+
+          <button
+            style={styles.cancelButton}
+            type="button"
+            onClick={() => void sendPasswordResetLink()}
+            disabled={saving}
+          >
+            ¿Olvidaste la contraseña?
+          </button>
+
+          {message && <p style={styles.message}>{message}</p>}
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <main style={styles.admin}>
+      <header style={styles.topbar}>
+        {/* Full reload avoids relying on Vinext's Link client transition for this static destination. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/" style={styles.loginBrand}>
+          <img
+            src="/jova-logo.png"
+            alt="Jova Store"
+            style={styles.logo}
+          />
+
+          <strong style={styles.brandText}>
+            JOVA <span style={styles.purple}>STORE</span>
+          </strong>
+        </a>
+
+        <div style={styles.headerButtons}>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/" style={styles.storeButton}>
+            Ver tienda
+          </a>
+
+          <button
+            style={styles.storeButton}
+            onClick={() => void sendPasswordResetLink()}
+            disabled={saving}
+          >
+            Cambiar contraseña
+          </button>
+
+          <button style={styles.logoutButton} onClick={logout}>
+            Cerrar sesión
+          </button>
+        </div>
+      </header>
+
+      <section style={styles.adminHeader}>
+        <p style={styles.label}>ADMINISTRACIÓN</p>
+        <h1 style={styles.title}>Panel de productos</h1>
+        <p style={styles.description}>
+          Agrega, edita y controla los productos de Jova Store.
+        </p>
+      </section>
+
+      <section className="admin-content">
+        <div>
+          <form style={styles.formCard} onSubmit={saveProduct}>
+            <h2 style={styles.subtitle}>
+              {editingId ? "Editar producto" : "Agregar un Funko"}
+            </h2>
+
+            {editingId && currentImage && (
+              <img
+                src={currentImage}
+                alt="Fotografía actual"
+                style={styles.previewImage}
+              />
+            )}
+
+            <label style={styles.field}>
+              {editingId
+                ? "Cambiar fotografía (opcional)"
+                : "Fotografía"}
+
+              <input
+                id="product-image"
+                style={styles.input}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) =>
+                  setImage(event.target.files?.[0] ?? null)
+                }
+              />
+            </label>
+
+            <label style={styles.field}>
+              Nombre del producto
+              <input
+                style={styles.input}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Ejemplo: Satoru Gojo"
+                required
+              />
+            </label>
+
+            <label style={styles.field}>
+              Precio
+              <input
+                style={styles.input}
+                type="number"
+                min="0"
+                step="0.01"
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
+                placeholder="25.00"
+                required
+              />
+            </label>
+
+            <label style={styles.field}>
+              Categoría
+              <select
+                style={styles.input}
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                required
+              >
+                {categories.map((item) => (
+                  <option key={item.id} value={item.name}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label style={styles.field}>
+              Disponibilidad
+              <select
+                style={styles.input}
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+              >
+                <option>En stock</option>
+                <option>Bajo pedido</option>
+              </select>
+            </label>
+
+            <label style={styles.field}>
+              Unidades disponibles
+              <input
+                style={styles.input}
+                type="number"
+                min="0"
+                step="1"
+                value={stockQuantity}
+                onChange={(event) =>
+                  setStockQuantity(event.target.value)
+                }
+                required
+              />
+            </label>
+
+            <button
+              style={styles.primaryButton}
+              type="submit"
+              disabled={saving}
+            >
+              {saving
+                ? "Guardando..."
+                : editingId
+                  ? "Guardar cambios"
+                  : "Publicar producto"}
+            </button>
+
+            {editingId && (
+              <button
+                style={styles.cancelButton}
+                type="button"
+                onClick={() => {
+                  resetForm();
+                  setMessage("");
+                }}
+              >
+                Cancelar edición
+              </button>
+            )}
+
+            {message && <p style={styles.message}>{message}</p>}
+          </form>
+
+          <form style={styles.categoryCard} onSubmit={addCategory}>
+            <h2 style={styles.subtitle}>Crear categoría</h2>
+
+            <label style={styles.field}>
+              Nombre
+              <input
+                style={styles.input}
+                value={newCategory}
+                onChange={(event) =>
+                  setNewCategory(event.target.value)
+                }
+                placeholder="Ejemplo: Pokémon"
+                required
+              />
+            </label>
+
+            <button style={styles.categoryButton} type="submit">
+              Agregar categoría
+            </button>
+
+            <div style={styles.categoryList}>
+              {categories.map((item) => (
+                <span style={styles.categoryTag} key={item.id}>
+                  {item.name}
+                </span>
+              ))}
+            </div>
+          </form>
+        </div>
+
+        <section style={styles.productsSection}>
+          <h2 style={styles.subtitle}>
+            Productos publicados ({products.length})
+          </h2>
+
+          <div style={styles.productGrid}>
+            {products.map((product) => (
+              <article
+                style={{
+                  ...styles.productCard,
+                  opacity: product.visible ? 1 : 0.58,
+                }}
+                key={product.id}
+              >
+                <div style={styles.imageContainer}>
+                  <img
+                    src={product.image_url}
+                    alt={product.name}
+                    style={styles.productImage}
+                  />
+
+                  <span
+                    style={{
+                      ...styles.visibilityBadge,
+                      background: product.visible
+                        ? "#138a56"
+                        : "#666",
+                    }}
+                  >
+                    {product.visible ? "Visible" : "Oculto"}
+                  </span>
+                </div>
+
+                <div style={styles.productInformation}>
+                  <small style={styles.productCategory}>
+                    {product.category}
+                  </small>
+
+                  <h3 style={styles.productName}>
+                    {product.name}
+                  </h3>
+
+                  <strong style={styles.price}>
+                    ${Number(product.price).toFixed(2)}
+                  </strong>
+
+                  <p>{product.status}</p>
+                  <p style={{ marginTop: "6px", fontWeight: 800 }}>
+                    Unidades:{" "}
+                    {typeof product.stock_quantity === "number"
+                      ? product.stock_quantity
+                      : product.status === "Bajo pedido"
+                        ? 0
+                        : 1}
+                  </p>
+
+                  <div style={styles.actionGrid}>
+                    <button
+                      style={styles.editButton}
+                      onClick={() => editProduct(product)}
+                    >
+                      Editar
+                    </button>
+
+                    <button
+                      style={styles.hideButton}
+                      onClick={() => toggleVisibility(product)}
+                    >
+                      {product.visible ? "Ocultar" : "Mostrar"}
+                    </button>
+                  </div>
+
+                  <button
+                    style={styles.deleteButton}
+                    onClick={() => deleteProduct(product)}
+                  >
+                    Eliminar definitivamente
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {products.length === 0 && (
+            <p style={styles.empty}>
+              Todavía no has publicado productos.
+            </p>
+          )}
+        </section>
+
+        <section className="admin-orders-section">
+          <h2 style={styles.subtitle}>
+            Compras realizadas ({orders.length})
+          </h2>
+          <div style={styles.notificationSettings}>
+            <button
+              style={styles.notificationButton}
+              onClick={() => void enableBrowserNotifications()}
+              disabled={
+                notificationPermission === "unsupported" ||
+                notificationPermission === "denied"
+              }
+            >
+              {notificationPermission === "granted"
+                ? "Avisos del navegador activados"
+                : notificationPermission === "denied"
+                  ? "Permite los avisos en tu navegador"
+                  : notificationPermission === "unsupported"
+                    ? "Este navegador no admite avisos"
+                    : "Activar avisos gratuitos"}
+            </button>
+            <small>
+              La página de Administración debe permanecer abierta para detectar
+              nuevos pedidos.
+            </small>
+          </div>
+
+          {orders.length === 0 ? (
+            <p style={styles.empty}>Todavía no hay compras.</p>
+          ) : (
+            <div className="admin-orders-list">
+              {orders.map((order) => (
+                <article className="admin-order-card" key={order.id}>
+                  <header className="admin-order-header">
+                    <div>
+                      <p className="admin-order-eyebrow">PEDIDO</p>
+                      <h3 className="admin-order-number">
+                        {formatOrderNumber(order.order_sequence)}
+                      </h3>
+                      <p className="admin-order-meta">
+                        <time dateTime={order.created_at}>
+                          {new Date(order.created_at).toLocaleString("es-EC")}
+                        </time>
+                        <span aria-hidden="true">·</span>
+                        {order.source === "whatsapp" ? "WhatsApp" : "Tienda"}
+                      </p>
+                    </div>
+                    <span
+                      className={`admin-order-status ${order.status}`}
+                      role="status"
+                    >
+                      {order.status === "pendiente"
+                        ? "Pendiente de verificar pago"
+                        : order.status === "aprobado"
+                          ? "Aprobado"
+                          : order.status === "rechazado"
+                            ? "Rechazado"
+                            : order.status}
+                    </span>
+                  </header>
+
+                  <div className="admin-order-body">
+                    <section className="admin-order-customer">
+                      <h4>Datos del cliente</h4>
+                      <dl className="admin-order-details">
+                        <div>
+                          <dt>Nombre</dt>
+                          <dd>
+                            {[order.first_name, order.last_name]
+                              .filter(Boolean)
+                              .join(" ") || "No registrado"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Teléfono</dt>
+                          <dd>{order.phone || "No registrado"}</dd>
+                        </div>
+                        <div>
+                          <dt>Cédula</dt>
+                          <dd>{order.cedula || "No registrada"}</dd>
+                        </div>
+                        <div className="admin-order-address">
+                          <dt>Dirección de entrega</dt>
+                          <dd>
+                            {[order.city, order.address]
+                              .filter(Boolean)
+                              .join(" — ") || "No registrada"}
+                          </dd>
+                        </div>
+                      </dl>
+                    </section>
+
+                    <section className="admin-order-products">
+                      <h4>Productos</h4>
+                      {order.order_items?.length ? (
+                        <ul>
+                          {order.order_items.map((item, index) => (
+                            <li key={`${order.id}-${index}`}>
+                              <span>
+                                <strong>{item.product_name}</strong>
+                                <small>
+                                  {item.quantity}{" "}
+                                  {item.quantity === 1 ? "unidad" : "unidades"}
+                                </small>
+                              </span>
+                              <strong>${Number(item.subtotal).toFixed(2)}</strong>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="admin-order-empty">
+                          No se registraron productos para este pedido.
+                        </p>
+                      )}
+                    </section>
+                  </div>
+
+                  <footer className="admin-order-footer">
+                    <div className="admin-order-summary">
+                      <div>
+                        <span>Método de pago</span>
+                        <strong>{order.payment_method || "No registrado"}</strong>
+                      </div>
+                      <div>
+                        <span>Envío Servientrega</span>
+                        <strong>
+                          {formatShippingCost(Number(order.shipping_cost))}
+                        </strong>
+                      </div>
+                      <div className="admin-order-total">
+                        <span>Total del pedido</span>
+                        <strong>${Number(order.total).toFixed(2)}</strong>
+                      </div>
+                    </div>
+
+                    <div className="admin-order-review">
+                      {order.status === "pendiente" && (
+                        <p className="admin-order-warning">
+                          Verifica el depósito en tu banco antes de aprobar. La
+                          foto del comprobante no confirma el pago.
+                        </p>
+                      )}
+                      <div className="admin-order-actions">
+                        {order.receipt_url ? (
+                          <a
+                            className="admin-receipt-link"
+                            href={order.receipt_url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Ver foto del comprobante
+                          </a>
+                        ) : (
+                          <span className="admin-receipt-missing">
+                            No se adjuntó comprobante
+                          </span>
+                        )}
+                        {order.status === "pendiente" && (
+                          <>
+                            <button
+                              className="admin-approve-button"
+                              disabled={reviewingOrderId !== null || saving}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    "Confirma que verificaste la transferencia en tu banco. ¿Aprobar este pedido?"
+                                  )
+                                ) {
+                                  void reviewOrder(order.id, "aprobado");
+                                }
+                              }}
+                            >
+                              {reviewingOrderId === order.id
+                                ? "Guardando..."
+                                : "Confirmar pago y aprobar"}
+                            </button>
+                            <button
+                              className="admin-reject-button"
+                              disabled={reviewingOrderId !== null || saving}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    "¿Rechazar este pedido? Las unidades reservadas volverán al inventario."
+                                  )
+                                ) {
+                                  void reviewOrder(order.id, "rechazado");
+                                }
+                              }}
+                            >
+                              {reviewingOrderId === order.id
+                                ? "Guardando..."
+                                : "Rechazar pedido"}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </footer>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </section>
+    </main>
+  );
+}
+
+const styles: Record<string, React.CSSProperties> = {
+  center: {
+    minHeight: "100vh",
+    display: "grid",
+    placeItems: "center",
+    padding: "20px",
+    background: "var(--cream)",
+  },
+  admin: {
+    minHeight: "100vh",
+    background: "var(--cream)",
+  },
+  topbar: {
+    minHeight: "76px",
+    padding: "10px max(25px, calc((100vw - 1200px) / 2))",
+    background: "white",
+    borderBottom: "1px solid var(--line)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "20px",
+    flexWrap: "wrap",
+  },
+  loginBrand: {
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    textDecoration: "none",
+    color: "var(--ink)",
+  },
+  logo: {
+    width: "52px",
+    height: "52px",
+    borderRadius: "50%",
+    objectFit: "cover",
+  },
+  brandText: {
+    fontSize: "22px",
+    fontWeight: 900,
+  },
+  purple: {
+    color: "var(--purple)",
+  },
+  headerButtons: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "10px",
+  },
+  storeButton: {
+    padding: "12px 17px",
+    border: "2px solid var(--ink)",
+    borderRadius: "9px",
+    background: "var(--lavender)",
+    color: "var(--ink)",
+    fontWeight: 800,
+    textDecoration: "none",
+  },
+  logoutButton: {
+    padding: "12px 17px",
+    border: "2px solid var(--ink)",
+    borderRadius: "9px",
+    background: "var(--ink)",
+    color: "white",
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  adminHeader: {
+    maxWidth: "1200px",
+    margin: "auto",
+    padding: "45px 25px 28px",
+  },
+  loginCard: {
+    width: "100%",
+    maxWidth: "430px",
+    padding: "35px",
+    background: "white",
+    border: "2px solid var(--ink)",
+    borderRadius: "18px",
+    boxShadow: "8px 8px 0 var(--ink)",
+  },
+  formCard: {
+    padding: "25px",
+    background: "white",
+    border: "2px solid var(--ink)",
+    borderRadius: "16px",
+    boxShadow: "7px 7px 0 var(--ink)",
+  },
+  categoryCard: {
+    marginTop: "25px",
+    padding: "25px",
+    background: "white",
+    border: "1px solid var(--line)",
+    borderRadius: "16px",
+  },
+  label: {
+    margin: "0 0 10px",
+    color: "var(--purple)",
+    fontWeight: 900,
+    letterSpacing: "3px",
+  },
+  title: {
+    margin: "0 0 10px",
+    fontSize: "38px",
+  },
+  subtitle: {
+    margin: "0 0 22px",
+    fontSize: "25px",
+  },
+  description: {
+    margin: "0 0 20px",
+    color: "var(--muted)",
+    lineHeight: 1.6,
+  },
+  field: {
+    display: "grid",
+    gap: "7px",
+    marginBottom: "17px",
+    fontWeight: 700,
+  },
+  input: {
+    width: "100%",
+    padding: "12px",
+    border: "1px solid #bbb",
+    borderRadius: "8px",
+    fontSize: "15px",
+    background: "white",
+  },
+  primaryButton: {
+    width: "100%",
+    padding: "14px",
+    border: "2px solid var(--ink)",
+    borderRadius: "9px",
+    background: "var(--lavender)",
+    color: "var(--ink)",
+    fontSize: "16px",
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  cancelButton: {
+    width: "100%",
+    marginTop: "10px",
+    padding: "12px",
+    border: "1px solid #aaa",
+    borderRadius: "9px",
+    background: "white",
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  categoryButton: {
+    width: "100%",
+    padding: "12px",
+    border: 0,
+    borderRadius: "9px",
+    background: "var(--purple)",
+    color: "white",
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  categoryList: {
+    marginTop: "17px",
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "7px",
+  },
+  categoryTag: {
+    padding: "6px 9px",
+    borderRadius: "999px",
+    background: "var(--lavender)",
+    color: "var(--purple)",
+    fontSize: "12px",
+    fontWeight: 800,
+  },
+  previewImage: {
+    width: "100%",
+    height: "190px",
+    marginBottom: "17px",
+    objectFit: "contain",
+    background: "#f3f1ed",
+    borderRadius: "10px",
+  },
+  message: {
+    marginTop: "15px",
+    color: "var(--purple)",
+    fontWeight: 700,
+    textAlign: "center",
+  },
+  productsSection: {
+    minWidth: 0,
+  },
+  notificationSettings: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: "10px",
+    marginBottom: "16px",
+  },
+  notificationButton: {
+    padding: "10px 14px",
+    border: "1px solid var(--purple)",
+    borderRadius: "8px",
+    background: "white",
+    color: "var(--purple)",
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  productGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+    gap: "18px",
+  },
+  productCard: {
+    overflow: "hidden",
+    background: "white",
+    border: "1px solid var(--line)",
+    borderRadius: "14px",
+    transition: "opacity 0.2s",
+  },
+  imageContainer: {
+    position: "relative",
+  },
+  productImage: {
+    width: "100%",
+    height: "240px",
+    objectFit: "contain",
+    background: "#f1f1f1",
+  },
+  visibilityBadge: {
+    position: "absolute",
+    top: "12px",
+    left: "12px",
+    padding: "7px 10px",
+    borderRadius: "7px",
+    color: "white",
+    fontSize: "12px",
+    fontWeight: 800,
+  },
+  productInformation: {
+    padding: "17px",
+  },
+  productCategory: {
+    color: "var(--purple)",
+    fontWeight: 800,
+    textTransform: "uppercase",
+  },
+  productName: {
+    minHeight: "44px",
+    margin: "8px 0",
+  },
+  price: {
+    fontSize: "22px",
+  },
+  actionGrid: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: "8px",
+  },
+  editButton: {
+    padding: "10px",
+    border: "2px solid var(--ink)",
+    borderRadius: "8px",
+    background: "var(--lavender)",
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  hideButton: {
+    padding: "10px",
+    border: "2px solid var(--ink)",
+    borderRadius: "8px",
+    background: "white",
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  deleteButton: {
+    width: "100%",
+    marginTop: "9px",
+    padding: "10px",
+    border: 0,
+    borderRadius: "8px",
+    background: "var(--purple-dark)",
+    color: "white",
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  empty: {
+    padding: "40px",
+    textAlign: "center",
+    background: "white",
+    borderRadius: "14px",
+    color: "var(--muted)",
+  },
+};
