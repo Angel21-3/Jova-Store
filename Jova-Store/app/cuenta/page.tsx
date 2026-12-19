@@ -266,6 +266,26 @@ export default function AccountPage() {
   }, [supabase]);
 
   useEffect(() => {
+    if (!userEmail || accountSection !== "ordenes") return;
+
+    const refreshVisibleOrders = () => {
+      if (document.visibilityState === "visible") {
+        void loadOrders();
+      }
+    };
+
+    const intervalId = window.setInterval(refreshVisibleOrders, 30_000);
+    window.addEventListener("focus", refreshVisibleOrders);
+    document.addEventListener("visibilitychange", refreshVisibleOrders);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshVisibleOrders);
+      document.removeEventListener("visibilitychange", refreshVisibleOrders);
+    };
+  }, [accountSection, loadOrders, userEmail]);
+
+  useEffect(() => {
     const handleHistoryChange = () => {
       setAccountSection(getAccountSectionFromUrl());
     };
@@ -283,6 +303,9 @@ export default function AccountPage() {
     url.hash = "";
     window.history.pushState({}, "", url);
     setAccountSection(section);
+    if (section === "ordenes") {
+      void loadOrders();
+    }
     setMessage("");
     window.scrollTo(0, 0);
   }
