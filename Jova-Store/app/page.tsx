@@ -39,6 +39,34 @@ Precio: $${Number(product.price).toFixed(2)}`;
   return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`;
 }
 
+function WhatsAppIcon() {
+  return (
+    <svg
+      className="whatsapp-icon"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M20.3 11.5a8.3 8.3 0 0 1-12.2 7.3L3.7 20l1.3-4.2a8.3 8.3 0 1 1 15.3-4.3Z"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.7"
+      />
+      <path
+        d="M8.1 7.6c-.3.3-.6.8-.5 1.4.3 2.1 2.9 4.8 5.3 5.7.7.3 1.3.1 1.7-.3l.6-.7-2-1-.7.7a7 7 0 0 1-2.7-2.7l.7-.7-1-2-.7.6Z"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
 
 export default function Home() {
   const [supabase] = useState(() => createClient());
@@ -616,24 +644,40 @@ export default function Home() {
       </section>
 
       <section className="cta-band">
-        <div>
+        <div className="cta-band-copy">
           <p>¿No encuentras el personaje que buscas?</p>
           <h2>Lo conseguimos bajo pedido.</h2>
         </div>
 
-        <a
-          className="button light"
-          href={whatsappLink()}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Consultar ahora <span>↗</span>
-        </a>
+        <div className="cta-band-aside">
+          <img
+            className="cta-band-logo"
+            src="/jova-logo.png"
+            alt=""
+            width={104}
+            height={104}
+          />
+          <a
+            className="button light cta-whatsapp"
+            href={whatsappLink()}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <WhatsAppIcon />
+            Consultar por WhatsApp
+          </a>
+        </div>
       </section>
 
       <footer>
-        <div className="brand">
-          <span className="brand-mark">J</span>
+        <div className="brand footer-brand">
+          <img
+            className="footer-logo"
+            src="/jova-logo.png"
+            alt=""
+            width={64}
+            height={64}
+          />
 
           <span>
             JOVA <b>STORE</b>
@@ -752,7 +796,7 @@ export default function Home() {
         rel="noreferrer"
         aria-label="Abrir WhatsApp"
       >
-        ◉
+        <WhatsAppIcon />
       </a>
     </main>
   );
