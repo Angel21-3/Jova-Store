@@ -19,6 +19,14 @@ This starter does not use `wrangler.jsonc`.
 
 Scripts that need writable project-scoped home, npm, XDG, and temporary paths use `scripts/sites-env.sh`. The `dev` and `start` scripts honor the caller's runtime environment and keep Wrangler logs inside the checkout. The generated `.sites-runtime/` directory is disposable and ignored by Git.
 
+## Vercel Deployment
+
+Vercel uses the separate `build:vercel` script with Nitro and writes its
+deployment output to `.vercel/output/`. The included `vercel.json` selects the
+custom framework preset and build command. Set the Vercel project root directory
+to `Jova-Store`. The default `npm run build` remains the Cloudflare Workers
+build.
+
 ## Included Shape
 
 - edit site code under `app/`
