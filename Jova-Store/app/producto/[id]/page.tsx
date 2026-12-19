@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "../../../utils/supabase/client";
+import {
+  getProductAvailability,
+  getProductStock,
+} from "../../../utils/inventory";
 
 const WHATSAPP = "593990343496";
 
@@ -67,7 +71,7 @@ export default function ProductPage() {
 
 ${product.name}
 Precio: $${Number(product.price).toFixed(2)}
-Disponibilidad: ${product.status}`;
+Disponibilidad: ${getProductAvailability(product)}`;
 
     return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
       message
@@ -75,13 +79,7 @@ Disponibilidad: ${product.status}`;
   }
 
   function getStock() {
-    if (!product || product.status === "Bajo pedido") {
-      return 0;
-    }
-
-    return typeof product.stock_quantity === "number"
-      ? Math.max(0, product.stock_quantity)
-      : 1;
+    return product ? getProductStock(product) : 0;
   }
 
   function addToCart() {
@@ -197,17 +195,15 @@ Disponibilidad: ${product.status}`;
           />
 
           <span
-            className={
-              getStock() > 0
-                ? "detail-badge stock"
-                : "detail-badge order"
-            }
+            className={`detail-badge ${
+              getProductAvailability(product) === "En stock"
+                ? "stock"
+                : getProductAvailability(product) === "Bajo pedido"
+                  ? "order"
+                  : "sold-out"
+            }`}
           >
-            {getStock() > 0
-              ? "En stock"
-              : product.status === "Bajo pedido"
-                ? "Bajo pedido"
-                : "Agotado"}
+            {getProductAvailability(product)}
           </span>
         </div>
 
@@ -223,7 +219,7 @@ Disponibilidad: ${product.status}`;
             <span className={getStock() > 0 ? "available-dot" : "unavailable-dot"} />
             {getStock() > 0
               ? `En stock · ${getStock()} disponibles`
-              : product.status === "Bajo pedido"
+              : getProductAvailability(product) === "Bajo pedido"
                 ? "Disponible bajo pedido"
                 : "Agotado"}
           </p>
@@ -391,6 +387,11 @@ Disponibilidad: ${product.status}`;
         .detail-badge.order {
           background: var(--lavender);
           color: var(--ink);
+        }
+
+        .detail-badge.sold-out {
+          background: #737373;
+          color: white;
         }
 
         .detail-information {

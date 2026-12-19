@@ -4,6 +4,10 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "../../utils/supabase/client";
 import { formatOrderNumber } from "../../utils/order-number";
 import { formatShippingCost } from "../../utils/shipping";
+import {
+  getProductAvailability,
+  getProductStock,
+} from "../../utils/inventory";
 
 type Product = {
   id: string;
@@ -479,15 +483,7 @@ export default function AdminPage() {
     setPrice(String(product.price));
     setCategory(product.category);
     setStatus(product.status);
-    setStockQuantity(
-      String(
-        typeof product.stock_quantity === "number"
-          ? product.stock_quantity
-          : product.status === "Bajo pedido"
-            ? 0
-            : 1
-      )
-    );
+    setStockQuantity(String(getProductStock(product)));
     setCurrentImage(product.image_url);
     setImage(null);
     setMessage("Editando producto.");
@@ -889,14 +885,9 @@ export default function AdminPage() {
                     ${Number(product.price).toFixed(2)}
                   </strong>
 
-                  <p>{product.status}</p>
+                  <p>{getProductAvailability(product)}</p>
                   <p style={{ marginTop: "6px", fontWeight: 800 }}>
-                    Unidades:{" "}
-                    {typeof product.stock_quantity === "number"
-                      ? product.stock_quantity
-                      : product.status === "Bajo pedido"
-                        ? 0
-                        : 1}
+                    Unidades: {getProductStock(product)}
                   </p>
 
                   <div style={styles.actionGrid}>

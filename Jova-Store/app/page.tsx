@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../utils/supabase/client";
 import {
+  getProductAvailability,
+  getProductStock,
+} from "../utils/inventory";
+import {
   formatShippingCost,
   getServientregaShippingCost,
 } from "../utils/shipping";
@@ -25,7 +29,7 @@ function whatsappLink(product?: Product) {
     ? `Hola Jova Store, quiero pedir este producto:
 ${product.name}
 Precio: $${Number(product.price).toFixed(2)}
-Disponibilidad: ${product.status}`
+Disponibilidad: ${getProductAvailability(product)}`
     : "Hola Jova Store, quiero consultar por sus productos disponibles.";
 
   return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`;
@@ -154,7 +158,7 @@ export default function Home() {
         setCart(
           savedItems.filter(
             (item) =>
-              item.status !== "Bajo pedido" && getStock(item) > 0
+              item.status !== "Bajo pedido" && getProductStock(item) > 0
           )
         );
       } catch {
@@ -168,9 +172,9 @@ export default function Home() {
   }, [cart]);
 
   function addToCart(product: Product) {
-    if (product.status === "Bajo pedido") return;
+    if (getProductAvailability(product) === "Bajo pedido") return;
 
-    const available = getStock(product);
+    const available = getProductStock(product);
     if (available < 1) return;
 
     setCart((current) => {
@@ -180,7 +184,10 @@ export default function Home() {
           item.id === product.id
             ? {
                 ...item,
-                quantity: Math.min(item.quantity + 1, getStock(item)),
+                quantity: Math.min(
+                  item.quantity + 1,
+                  getProductStock(item)
+                ),
               }
             : item
         );
@@ -201,7 +208,7 @@ export default function Home() {
             ? {
                 ...item,
                 quantity: Math.min(
-                  getStock(item),
+                  getProductStock(item),
                   Math.max(1, item.quantity + change)
                 ),
               }
@@ -209,13 +216,6 @@ export default function Home() {
         )
         .filter((item) => item.quantity > 0)
     );
-  }
-
-  function getStock(product: Product) {
-    if (typeof product.stock_quantity === "number") {
-      return Math.max(0, product.stock_quantity);
-    }
-    return product.status === "Bajo pedido" ? 0 : 1;
   }
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
@@ -237,7 +237,7 @@ export default function Home() {
 
       const matchesFilter =
         filter === "Todos" ||
-        product.status === filter ||
+        getProductAvailability(product) === filter ||
         product.category === filter;
 
       return matchesSearch && matchesFilter;
@@ -523,70 +523,77 @@ export default function Home() {
 
         {!loading && !errorMessage && (
           <div className="product-grid">
-            {visible.map((product) => (
-              <article className="product-card" key={product.id}>
-                <a
-                  className="product-image"
-                  href={`/producto/${encodeURIComponent(product.id)}`}
-                  aria-label={`Ver detalles de ${product.name}`}
-                >
-                  <img
-                    src={product.image_url}
-                    alt={`Foto de ${product.name}`}
-                  />
+            {visible.map((product) => {
+              const availability = getProductAvailability(product);
+              const stock = getProductStock(product);
 
-                  <span
-                    className={`badge ${
-                      product.status === "En stock"
-                        ? "stock"
-                        : "order"
-                    }`}
+              return (
+                <article className="product-card" key={product.id}>
+                  <a
+                    className="product-image"
+                    href={`/producto/${encodeURIComponent(product.id)}`}
+                    aria-label={`Ver detalles de ${product.name}`}
                   >
-                    {product.status}
-                  </span>
-                  {getStock(product) > 0 && (
-                    <span className="stock-count">
-                      {getStock(product)} disponibles
+                    <img
+                      src={product.image_url}
+                      alt={`Foto de ${product.name}`}
+                    />
+
+                    <span
+                      className={`badge ${
+                        availability === "En stock"
+                          ? "stock"
+                          : availability === "Bajo pedido"
+                            ? "order"
+                            : "sold-out"
+                      }`}
+                    >
+                      {availability}
                     </span>
-                  )}
-                </a>
-
-                <div className="product-info">
-                  <p>{product.category}</p>
-                  <h3>
-                    <a href={`/producto/${encodeURIComponent(product.id)}`}>
-                      {product.name}
-                    </a>
-                  </h3>
-
-                  <div className="price-row">
-                    <strong>
-                      ${Number(product.price).toFixed(2)}
-                    </strong>
-
-                    {product.status === "Bajo pedido" ? (
-                      <a
-                        className="add-cart"
-                        href={productInquiryLink(product)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Consultar WhatsApp
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        className="add-cart"
-                        onClick={() => addToCart(product)}
-                        disabled={getStock(product) < 1}
-                      >
-                        {getStock(product) < 1 ? "Agotado" : "Agregar"}
-                      </button>
+                    {stock > 0 && (
+                      <span className="stock-count">
+                        {stock} disponibles
+                      </span>
                     )}
+                  </a>
+
+                  <div className="product-info">
+                    <p>{product.category}</p>
+                    <h3>
+                      <a href={`/producto/${encodeURIComponent(product.id)}`}>
+                        {product.name}
+                      </a>
+                    </h3>
+
+                    <div className="price-row">
+                      <strong>
+                        ${Number(product.price).toFixed(2)}
+                      </strong>
+
+                      {availability === "Bajo pedido" ? (
+                        <a
+                          className="add-cart"
+                          href={productInquiryLink(product)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Consultar WhatsApp
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="add-cart"
+                          onClick={() => addToCart(product)}
+                          disabled={stock < 1}
+                        >
+                          {stock < 1 ? "Agotado" : "Agregar"}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
 
