@@ -66,6 +66,7 @@ export default function AdminPage() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [orderReviewMessage, setOrderReviewMessage] = useState("");
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -269,19 +270,47 @@ export default function AdminPage() {
 
   async function reviewOrder(orderId: string, decision: "aprobado" | "rechazado") {
     setReviewingOrderId(orderId);
+    setOrderReviewMessage("");
     setMessage("");
     try {
+      const {
+        data: { session },
+        error: refreshError,
+      } = await supabase.auth.refreshSession();
+
+      if (refreshError) throw refreshError;
+      if (!session || session.user.app_metadata.role !== "admin") {
+        throw new Error(
+          "La sesión no tiene permisos de administrador. Cierra sesión y vuelve a ingresar."
+        );
+      }
+
       const { error } = await supabase.rpc("review_order", {
         p_order_id: orderId,
         p_decision: decision,
       });
 
       if (error) {
-        setMessage(`No se pudo actualizar el pedido: ${error.message}`);
+        setOrderReviewMessage(
+          `No se pudo actualizar el pedido: ${error.message}`
+        );
         return;
       }
 
-      setMessage(
+      const { data: updatedOrder, error: verifyError } = await supabase
+        .from("orders")
+        .select("status")
+        .eq("id", orderId)
+        .single();
+
+      if (verifyError) throw verifyError;
+      if (updatedOrder.status !== decision) {
+        throw new Error(
+          `El pedido sigue con estado "${updatedOrder.status}" en la base de datos.`
+        );
+      }
+
+      setOrderReviewMessage(
         decision === "aprobado"
           ? "Pedido aprobado."
           : "Pedido rechazado y unidades devueltas al inventario."
@@ -291,7 +320,9 @@ export default function AdminPage() {
       const errorMessage =
         error instanceof Error ? error.message : "Error desconocido.";
       console.error("No se pudo actualizar el pedido:", error);
-      setMessage(`No se pudo actualizar el pedido: ${errorMessage}`);
+      setOrderReviewMessage(
+        `No se pudo actualizar el pedido: ${errorMessage}`
+      );
     } finally {
       setReviewingOrderId(null);
     }
@@ -928,6 +959,11 @@ export default function AdminPage() {
           <h2 style={styles.subtitle}>
             Compras realizadas ({orders.length})
           </h2>
+          {orderReviewMessage && (
+            <p style={styles.message} role="status">
+              {orderReviewMessage}
+            </p>
+          )}
           <div style={styles.notificationSettings}>
             <button
               style={styles.notificationButton}
