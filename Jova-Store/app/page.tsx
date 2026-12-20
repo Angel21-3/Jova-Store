@@ -198,9 +198,6 @@ export default function Home() {
   }
 
   function changeQuantity(productId: string, change: number) {
-    const product = cart.find((item) => item.id === productId);
-    if (!product) return;
-
     setCart((current) =>
       current
         .map((item) =>
@@ -209,7 +206,7 @@ export default function Home() {
                 ...item,
                 quantity: Math.min(
                   getProductStock(item),
-                  Math.max(1, item.quantity + change)
+                  Math.max(0, item.quantity + change)
                 ),
               }
             : item
