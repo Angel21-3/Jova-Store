@@ -95,6 +95,8 @@ The existing `/cuenta` redirect URL must be allowlisted in Supabase.
    registration is started from a local development server.
 3. Keep the **Confirm signup** and **Reset password** email templates enabled.
    The standard `{{ .ConfirmationURL }}` link must remain in each template.
+   The registration form lets customers request another confirmation email
+   after a 30-second cooldown.
 4. Deploy the `welcome-email` Edge Function. It sends a one-time welcome email
    only to the authenticated user's confirmed address. Configure
    `WELCOME_SMTP_USER` and `WELCOME_SMTP_PASSWORD` as Edge Function secrets;

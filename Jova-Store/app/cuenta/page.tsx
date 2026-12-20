@@ -80,6 +80,7 @@ function getAccountSectionFromUrl(): AccountSection {
 }
 
 const WHATSAPP = "593990343496";
+const RESEND_CONFIRMATION_COOLDOWN_SECONDS = 30;
 const ORDER_STATUS_LABELS: Record<string, string> = {
   pendiente: "Pendiente de aprobación",
   aprobado: "Aprobado",
@@ -128,6 +129,18 @@ export default function AccountPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+
+    const timeout = window.setTimeout(
+      () => setResendCooldown((remaining) => Math.max(0, remaining - 1)),
+      1000
+    );
+    return () => window.clearTimeout(timeout);
+  }, [resendCooldown]);
 
   const loadOrders = useCallback(async () => {
     const { data, error } = await supabase
@@ -386,8 +399,11 @@ export default function AccountPage() {
       if (error) {
         setMessage(`No se pudo crear la cuenta: ${error.message}`);
       } else if (data.user && !data.session) {
+        setPendingConfirmationEmail(data.user.email ?? email.trim());
+        setResendCooldown(RESEND_CONFIRMATION_COOLDOWN_SECONDS);
         setMessage("Revisa tu correo y confirma la cuenta para continuar.");
       } else {
+        setPendingConfirmationEmail("");
         setUserEmail(data.user?.email ?? email);
         if (data.user) {
           await Promise.all([
@@ -415,6 +431,31 @@ export default function AccountPage() {
       }
     }
 
+    setSaving(false);
+  }
+
+  async function resendConfirmationEmail() {
+    if (!pendingConfirmationEmail || resendCooldown > 0) return;
+
+    setSaving(true);
+    setMessage("");
+    setResendCooldown(RESEND_CONFIRMATION_COOLDOWN_SECONDS);
+
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: pendingConfirmationEmail,
+      options: {
+        emailRedirectTo: getAuthRedirectUrl(
+          `/cuenta${checkoutChannel ? `?checkout=${checkoutChannel}` : ""}`
+        ),
+      },
+    });
+
+    setMessage(
+      error
+        ? `No se pudo reenviar el correo: ${error.message}`
+        : "Correo de confirmación reenviado. Revisa tu bandeja de entrada y spam."
+    );
     setSaving(false);
   }
 
@@ -819,6 +860,23 @@ Dirección: ${address}`;
                 ¿Olvidaste tu contraseña?
               </button>
             )}
+            {mode === "register" &&
+              pendingConfirmationEmail.toLowerCase() ===
+                email.trim().toLowerCase() &&
+              pendingConfirmationEmail && (
+                <button
+                  className="account-switch"
+                  type="button"
+                  disabled={saving || resendCooldown > 0}
+                  onClick={resendConfirmationEmail}
+                >
+                  {saving
+                    ? "Enviando correo..."
+                    : resendCooldown > 0
+                      ? `Reenviar correo en ${resendCooldown}s`
+                      : "Reenviar correo de confirmación"}
+                </button>
+              )}
             <button
               className="account-switch"
               type="button"
@@ -833,7 +891,11 @@ Dirección: ${address}`;
                   ? "¿Ya tienes cuenta? Inicia sesión"
                   : "Volver a iniciar sesión"}
             </button>
-            {message && <p className="account-message">{message}</p>}
+            {message && (
+              <p className="account-message" role="status">
+                {message}
+              </p>
+            )}
           </div>
         ) : (
           <div className="account-dashboard-layout">

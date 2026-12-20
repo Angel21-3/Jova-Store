@@ -725,6 +725,30 @@ export default function Home() {
         >
           099 034 3496
         </a>
+
+        <nav className="footer-socials" aria-label="Redes sociales">
+          <a
+            href="https://www.instagram.com/jova_store.ec?avpt=MWNpdGVwOXExeGV1cA=="
+            target="_blank"
+            rel="noreferrer"
+          >
+            Instagram
+          </a>
+          <a
+            href="https://www.facebook.com/share/1A62vppnY1/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Facebook
+          </a>
+          <a
+            href="https://www.tiktok.com/@jova.otaku?is_from_webapp=1&sender_device=pc"
+            target="_blank"
+            rel="noreferrer"
+          >
+            TikTok
+          </a>
+        </nav>
       </footer>
 
       {cartOpen && (
