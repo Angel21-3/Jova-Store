@@ -317,12 +317,37 @@ export default function AdminPage() {
         );
       }
 
+      let notificationError: string | null = null;
+      try {
+        const { error: emailError } = await supabase.functions.invoke(
+          "order-status-email",
+          { body: { order_id: orderId } }
+        );
+        if (emailError) {
+          notificationError = emailError.message;
+          console.error(
+            "El pedido se actualizó, pero no se pudo notificar al cliente:",
+            emailError
+          );
+        }
+      } catch (error) {
+        notificationError =
+          error instanceof Error ? error.message : "Error desconocido.";
+        console.error(
+          "El pedido se actualizó, pero no se pudo notificar al cliente:",
+          error
+        );
+      }
+
+      const decisionMessage =
+        decision === "aprobado"
+          ? "Pedido aprobado."
+          : "Pedido rechazado y unidades devueltas al inventario.";
       setOrderReviewMessage({
         orderId,
-        text:
-          decision === "aprobado"
-            ? "Pedido aprobado."
-            : "Pedido rechazado y unidades devueltas al inventario.",
+        text: notificationError
+          ? `${decisionMessage} No se pudo enviar el correo al cliente: ${notificationError}`
+          : `${decisionMessage} Se notificó al cliente por correo.`,
       });
       await loadData();
     } catch (error) {

@@ -97,17 +97,20 @@ The existing `/cuenta` redirect URL must be allowlisted in Supabase.
    The standard `{{ .ConfirmationURL }}` link must remain in each template.
    The registration form lets customers request another confirmation email
    after a 30-second cooldown.
-4. Deploy the `welcome-email` Edge Function. It sends a one-time welcome email
-   only to the authenticated user's confirmed address. Configure
-   `WELCOME_SMTP_USER` and `WELCOME_SMTP_PASSWORD` as Edge Function secrets;
-   never put the Gmail app password in frontend code or a committed file.
-   In the project dashboard, add those values under **Edge Functions → Secrets**.
-   Then deploy from the project root with the Supabase CLI:
+4. Deploy the `welcome-email` and `order-status-email` Edge Functions. The
+   welcome function sends a one-time email after confirmation; the order-status
+   function emails customers when an administrator approves or rejects an order.
+   Both use `WELCOME_SMTP_USER` and `WELCOME_SMTP_PASSWORD` Edge Function
+   secrets. In the project dashboard, add those values under
+   **Edge Functions → Secrets**; never put the Gmail app password in frontend
+   code or a committed file. Then deploy from the project root with the
+   Supabase CLI:
 
    ```sh
    npx supabase login
    npx supabase link --project-ref urupggabwrlhiwfcoebr
    npx supabase functions deploy welcome-email
+   npx supabase functions deploy order-status-email
    ```
 
 Supabase's built-in mailer is for testing only: it currently sends only to
