@@ -71,6 +71,54 @@ function WhatsAppIcon() {
   );
 }
 
+function InstagramIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect
+        x="3"
+        y="3"
+        width="18"
+        height="18"
+        rx="5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <circle
+        cx="12"
+        cy="12"
+        r="4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <circle cx="17.5" cy="6.5" r="1.25" fill="currentColor" />
+    </svg>
+  );
+}
+
+function FacebookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M13.5 22v-8h2.8l.4-3h-3.2V9c0-.9.3-1.5 1.6-1.5h1.7V4.8c-.3 0-1.5-.2-2.5-.2-2.5 0-4.1 1.5-4.1 4.2V11H7.5v3h2.7v8h3.3Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+function TikTokIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M19.5 7.4v3.2a8.4 8.4 0 0 1-4.9-1.7v6.8a5.6 5.6 0 1 1-5.6-5.6c.4 0 .8 0 1.2.1v3.3a2.5 2.5 0 1 0 1.2 2.1V2h3.2c.2 2.9 2.3 5.1 4.9 5.4Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 
 export default function Home() {
   const [supabase] = useState(() => createClient());
@@ -731,22 +779,28 @@ export default function Home() {
             href="https://www.instagram.com/jova_store.ec?avpt=MWNpdGVwOXExeGV1cA=="
             target="_blank"
             rel="noreferrer"
+            aria-label="Instagram de Jova Store"
           >
-            Instagram
+            <InstagramIcon />
+            <span>Instagram</span>
           </a>
           <a
             href="https://www.facebook.com/share/1A62vppnY1/"
             target="_blank"
             rel="noreferrer"
+            aria-label="Facebook de Jova Store"
           >
-            Facebook
+            <FacebookIcon />
+            <span>Facebook</span>
           </a>
           <a
             href="https://www.tiktok.com/@jova.otaku?is_from_webapp=1&sender_device=pc"
             target="_blank"
             rel="noreferrer"
+            aria-label="TikTok de Jova Store"
           >
-            TikTok
+            <TikTokIcon />
+            <span>TikTok</span>
           </a>
         </nav>
       </footer>
