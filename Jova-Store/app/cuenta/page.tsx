@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "../../utils/supabase/client";
+import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
 import {
   formatShippingCost,
@@ -316,7 +317,7 @@ export default function AccountPage() {
     setMessage("");
 
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/cuenta?actualizar=1`,
+      redirectTo: getAuthRedirectUrl("/cuenta?actualizar=1"),
     });
 
     if (error) {
@@ -376,9 +377,9 @@ export default function AccountPage() {
             last_name: lastName.trim(),
             welcome_email_pending: true,
           },
-          emailRedirectTo: `${window.location.origin}/cuenta${
-            checkoutChannel ? `?checkout=${checkoutChannel}` : ""
-          }`,
+          emailRedirectTo: getAuthRedirectUrl(
+            `/cuenta${checkoutChannel ? `?checkout=${checkoutChannel}` : ""}`
+          ),
         },
       });
 
@@ -460,7 +461,7 @@ export default function AccountPage() {
     setSaving(true);
     setMessage("");
     const { error } = await supabase.auth.resetPasswordForEmail(userEmail, {
-      redirectTo: `${window.location.origin}/cuenta?actualizar=1`,
+      redirectTo: getAuthRedirectUrl("/cuenta?actualizar=1"),
     });
 
     if (error) {

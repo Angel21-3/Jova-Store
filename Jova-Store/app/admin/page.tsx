@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "../../utils/supabase/client";
+import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
 import { formatShippingCost } from "../../utils/shipping";
 import {
@@ -258,7 +259,9 @@ export default function AdminPage() {
     setSaving(true);
     setMessage("");
     const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
-      redirectTo: `${window.location.origin}/cuenta?actualizar=1&volver=admin`,
+      redirectTo: getAuthRedirectUrl(
+        "/cuenta?actualizar=1&volver=admin"
+      ),
     });
 
     if (error) {
