@@ -798,6 +798,67 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 .admin-order-review {
   min-width: 0;
 }
+.admin-shipping-form {
+  display: grid;
+  gap: 12px;
+  margin: 0 24px 22px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fcfaff;
+}
+.admin-shipping-form h4 {
+  margin: 0;
+  font-size: 15px;
+}
+.admin-shipping-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.admin-shipping-fields label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 750;
+}
+.admin-shipping-fields input,
+.admin-shipping-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font-size: 13px;
+}
+.admin-shipping-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.admin-shipping-button {
+  justify-self: start;
+  min-height: 42px;
+  padding: 10px 15px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--purple);
+  box-shadow: 0 3px 0 var(--purple-dark);
+  color: white;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.admin-shipping-button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
 .admin-order-warning {
   margin: 0 0 12px;
   padding: 11px 13px;
@@ -888,6 +949,9 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
   .admin-order-footer {
     grid-template-columns: minmax(0, 1fr);
   }
+  .admin-shipping-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 520px) {
   .admin-content {
@@ -896,6 +960,10 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
   .admin-order-header {
     flex-direction: column;
     padding: 17px;
+  }
+  .admin-shipping-form {
+    margin: 0 16px 16px;
+    padding: 14px;
   }
   .admin-order-body {
     padding: 14px;

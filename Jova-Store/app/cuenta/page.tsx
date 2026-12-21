@@ -629,6 +629,28 @@ export default function AccountPage() {
     const orderNumber = savedOrder
       ? formatOrderNumber(savedOrder.order_sequence)
       : null;
+    let orderEmailError: string | null = null;
+    try {
+      const { error: emailError } = await supabase.functions.invoke(
+        "order-pending-email",
+        { body: { order_id: orderId } }
+      );
+      if (emailError) {
+        orderEmailError = emailError.message;
+        console.error(
+          "El pedido se guardó, pero no se pudo enviar el correo de confirmación:",
+          emailError
+        );
+      }
+    } catch (error) {
+      orderEmailError =
+        error instanceof Error ? error.message : "Error desconocido.";
+      console.error(
+        "El pedido se guardó, pero no se pudo enviar el correo de confirmación:",
+        error
+      );
+    }
+
     const whatsappMessage = `Hola Jova Store, registré el pedido ${
       orderNumber ?? "confirmado"
     }.
@@ -663,11 +685,16 @@ Dirección: ${address}`;
     setReceiptFile(null);
     setCheckoutChannel(null);
     window.history.replaceState({}, "", "/cuenta");
-    setMessage(
-      orderNumberLookupError
-        ? `El pedido se guardó, pero no se pudo consultar su número: ${orderNumberLookupError}`
-        : ""
-    );
+    const orderReference = orderNumber ? ` ${orderNumber}` : "";
+    const orderSavedMessage =
+      `El pedido${orderReference} se guardó y está pendiente de verificación.` +
+      (orderNumberLookupError
+        ? ` No se pudo consultar su número: ${orderNumberLookupError}`
+        : "") +
+      (orderEmailError
+        ? ` No se pudo enviar el correo de confirmación: ${orderEmailError}`
+        : " Te enviamos un correo de confirmación.");
+    setMessage(orderSavedMessage);
     await loadOrders();
 
     if (checkoutChannel === "whatsapp") {
@@ -679,9 +706,7 @@ Dirección: ${address}`;
       } else {
         window.location.assign(whatsappUrl);
       }
-      if (!orderNumberLookupError) {
-        setMessage("Pedido confirmado. Continúa por WhatsApp.");
-      }
+      setMessage(`${orderSavedMessage} Continúa por WhatsApp.`);
     }
     setSaving(false);
   }

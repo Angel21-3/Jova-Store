@@ -48,6 +48,8 @@ reserved units to inventory. Later migrations configure private receipt-photo
 storage, assign sequential `JV0001`-style order numbers, and save product images
 with order items for the customer order history. Checkout includes $7
 Servientrega shipping below $99 and free shipping on orders of $99 or more.
+The order-shipping migration adds admin-managed shipping states and tracking
+details for approved orders.
 
 The customer area is available at `/cuenta`; the store admin is at `/admin`.
 To authorize the existing administrator account, set its `app_metadata` role
@@ -76,6 +78,14 @@ abierta; mientras esté activa, revisa si entran pedidos nuevos cada 30 segundos
 y muestra un aviso del sistema. No hace falta configurar WhatsApp ni ejecutar
 una migración SQL para estas notificaciones.
 
+### Seguimiento y avisos de envío
+
+After an order is approved, Administration can set its shipping status to
+**Pedido recibido**, **Recogido**, **En tránsito**, or **Entregado**. To mark a
+package as picked up or later, enter both its tracking number and the carrier's
+HTTPS tracking URL. Each saved update emails the customer the status, a clickable
+tracking number, and product photos.
+
 ### Account confirmation and password reset emails
 
 The account page requests email confirmation when a customer registers and now
@@ -97,20 +107,27 @@ The existing `/cuenta` redirect URL must be allowlisted in Supabase.
    The standard `{{ .ConfirmationURL }}` link must remain in each template.
    The registration form lets customers request another confirmation email
    after a 30-second cooldown.
-4. Deploy the `welcome-email` and `order-status-email` Edge Functions. The
-   welcome function sends a one-time email after confirmation; the order-status
-   function emails customers when an administrator approves or rejects an order.
-   Both use `WELCOME_SMTP_USER` and `WELCOME_SMTP_PASSWORD` Edge Function
-   secrets. In the project dashboard, add those values under
-   **Edge Functions → Secrets**; never put the Gmail app password in frontend
-   code or a committed file. Then deploy from the project root with the
-   Supabase CLI:
+4. Deploy the `welcome-email`, `order-pending-email`, `order-status-email`, and
+   `order-shipping-email`
+   Edge Functions. The welcome function sends a one-time email after
+   confirmation; `order-pending-email` sends a receipt with product photos when
+   a new order is registered as pending; `order-status-email` includes product
+   photos when emailing customers that an administrator approved or rejected an
+   order; `order-shipping-email` sends shipment updates with a linked tracking
+   number and product photos. Product images are loaded from their public HTTPS
+   URLs in `order_items.image_url`. They use `WELCOME_SMTP_USER` and
+   `WELCOME_SMTP_PASSWORD` Edge Function secrets. In the project dashboard, add
+   those values under **Edge Functions → Secrets**; never put the Gmail app
+   password in frontend code or a committed file. Then deploy from the project
+   root with the Supabase CLI:
 
    ```sh
    npx supabase login
    npx supabase link --project-ref urupggabwrlhiwfcoebr
    npx supabase functions deploy welcome-email
+   npx supabase functions deploy order-pending-email
    npx supabase functions deploy order-status-email
+   npx supabase functions deploy order-shipping-email
    ```
 
 Supabase's built-in mailer is for testing only: it currently sends only to

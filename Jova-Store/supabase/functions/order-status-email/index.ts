@@ -1,5 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendSmtpEmail } from "../_shared/smtp.ts";
+import {
+  renderOrderItemGalleryRows,
+  type OrderEmailItem,
+} from "../_shared/order-email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,7 +19,8 @@ function response(body: Record<string, unknown>, status = 200) {
 function orderStatusEmailHtml(
   orderNumber: string,
   total: number,
-  status: "aprobado" | "rechazado"
+  status: "aprobado" | "rechazado",
+  items: OrderEmailItem[]
 ) {
   const statusMessage =
     status === "aprobado"
@@ -30,6 +35,10 @@ function orderStatusEmailHtml(
     '<h2 style="color:#6d28d9">Actualización de tu pedido</h2>' +
     `<p>${statusMessage}</p>` +
     `<p><strong>Pedido:</strong> ${orderNumber}</p>` +
+    '<p><strong>Productos:</strong></p>' +
+    '<table role="presentation" style="width:100%;border-collapse:collapse"><tbody>' +
+    renderOrderItemGalleryRows(items) +
+    "</tbody></table>" +
     `<p><strong>Total:</strong> $${total.toFixed(2)}</p>` +
     `<p><a href="${whatsappUrl}">Contactar a Jova Store por WhatsApp</a></p>` +
     "<p>Gracias por comprar en Jova Store.</p></div>"
@@ -90,7 +99,7 @@ Deno.serve(async (request) => {
   });
   const { data: order, error: orderError } = await adminClient
     .from("orders")
-    .select("user_id,order_sequence,total,status")
+    .select("user_id,order_sequence,total,status,order_items(product_name,image_url,quantity,subtotal)")
     .eq("id", body.order_id)
     .maybeSingle();
 
@@ -125,7 +134,8 @@ Deno.serve(async (request) => {
       html: orderStatusEmailHtml(
         orderNumber,
         Number(order.total),
-        order.status
+        order.status,
+        order.order_items ?? []
       ),
     });
   } catch (error) {

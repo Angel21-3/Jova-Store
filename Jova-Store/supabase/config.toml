@@ -3,5 +3,11 @@ project_id = "urupggabwrlhiwfcoebr"
 [functions.welcome-email]
 verify_jwt = true
 
+[functions.order-pending-email]
+verify_jwt = true
+
 [functions.order-status-email]
+verify_jwt = true
+
+[functions.order-shipping-email]
 verify_jwt = true

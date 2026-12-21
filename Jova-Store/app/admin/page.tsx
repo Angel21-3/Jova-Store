@@ -26,12 +26,25 @@ type Category = {
   name: string;
 };
 
+const SHIPPING_STATUSES = [
+  { value: "pedido_recibido", label: "Pedido recibido" },
+  { value: "recogido", label: "Recogido" },
+  { value: "en_transito", label: "En tránsito" },
+  { value: "entregado", label: "Entregado" },
+] as const;
+
+type ShippingStatus = (typeof SHIPPING_STATUSES)[number]["value"];
+
 type Order = {
   id: string;
   order_sequence: number | string;
   total: number;
   shipping_cost: number;
   status: string;
+  shipping_status: ShippingStatus;
+  tracking_number: string | null;
+  tracking_url: string | null;
+  shipping_updated_at: string | null;
   source: string;
   payment_method: string;
   first_name: string | null;
@@ -58,6 +71,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [reviewingOrderId, setReviewingOrderId] = useState<string | null>(null);
+  const [shippingOrderId, setShippingOrderId] = useState<string | null>(null);
   const [notificationPermission, setNotificationPermission] = useState<
     NotificationPermission | "unsupported"
   >("default");
@@ -68,6 +82,10 @@ export default function AdminPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [orderReviewMessage, setOrderReviewMessage] = useState<{
+    orderId: string;
+    text: string;
+  } | null>(null);
+  const [shippingUpdateMessage, setShippingUpdateMessage] = useState<{
     orderId: string;
     text: string;
   } | null>(null);
@@ -90,7 +108,7 @@ export default function AdminPage() {
     const { data, error } = await supabase
       .from("orders")
       .select(
-        "id,order_sequence,total,shipping_cost,status,source,payment_method,first_name,last_name,cedula,phone,city,address,created_at,receipt_path,order_items(product_name,quantity,subtotal)"
+        "id,order_sequence,total,shipping_cost,status,shipping_status,tracking_number,tracking_url,shipping_updated_at,source,payment_method,first_name,last_name,cedula,phone,city,address,created_at,receipt_path,order_items(product_name,quantity,subtotal)"
       )
       .order("created_at", { ascending: false });
 
@@ -360,6 +378,155 @@ export default function AdminPage() {
       });
     } finally {
       setReviewingOrderId(null);
+    }
+  }
+
+  async function updateOrderShipping(
+    order: Order,
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+    setShippingUpdateMessage(null);
+
+    const formData = new FormData(event.currentTarget);
+    const selectedStatus = SHIPPING_STATUSES.find(
+      (option) => option.value === formData.get("shipping_status")
+    );
+    if (!selectedStatus) {
+      setShippingUpdateMessage({
+        orderId: order.id,
+        text: "Selecciona un estado de envío válido.",
+      });
+      return;
+    }
+
+    const getFormValue = (name: string) => {
+      const value = formData.get(name);
+      return typeof value === "string" ? value.trim() : "";
+    };
+    const trackingNumber = getFormValue("tracking_number");
+    let trackingUrl = getFormValue("tracking_url");
+
+    if (selectedStatus.value !== "pedido_recibido" && (!trackingNumber || !trackingUrl)) {
+      setShippingUpdateMessage({
+        orderId: order.id,
+        text: "Ingresa el número de guía y el enlace HTTPS de rastreo para ese estado.",
+      });
+      return;
+    }
+
+    if (trackingNumber.length > 100 || trackingUrl.length > 2048) {
+      setShippingUpdateMessage({
+        orderId: order.id,
+        text: "El número de guía o el enlace es demasiado largo.",
+      });
+      return;
+    }
+
+    if (trackingUrl) {
+      try {
+        const parsedUrl = new URL(trackingUrl);
+        if (parsedUrl.protocol !== "https:" || !parsedUrl.hostname) {
+          throw new Error("URL no válida");
+        }
+        trackingUrl = parsedUrl.href;
+      } catch {
+        setShippingUpdateMessage({
+          orderId: order.id,
+          text: "Ingresa un enlace de rastreo HTTPS válido.",
+        });
+        return;
+      }
+    }
+
+    if (
+      order.shipping_status === selectedStatus.value &&
+      (order.tracking_number ?? "") === trackingNumber &&
+      (order.tracking_url ?? "") === trackingUrl
+    ) {
+      setShippingUpdateMessage({
+        orderId: order.id,
+        text: "No hay cambios para guardar.",
+      });
+      return;
+    }
+
+    setShippingOrderId(order.id);
+    try {
+      const {
+        data: { session },
+        error: refreshError,
+      } = await supabase.auth.refreshSession();
+
+      if (refreshError) throw refreshError;
+      if (!session || session.user.app_metadata.role !== "admin") {
+        throw new Error(
+          "La sesión no tiene permisos de administrador. Cierra sesión y vuelve a ingresar."
+        );
+      }
+
+      const { error } = await supabase.rpc("update_order_shipping", {
+        p_order_id: order.id,
+        p_shipping_status: selectedStatus.value,
+        p_tracking_number: trackingNumber || null,
+        p_tracking_url: trackingUrl || null,
+      });
+      if (error) throw error;
+
+      const { data: updatedOrder, error: verifyError } = await supabase
+        .from("orders")
+        .select("shipping_status,tracking_number,tracking_url")
+        .eq("id", order.id)
+        .single();
+
+      if (verifyError) throw verifyError;
+      if (
+        updatedOrder.shipping_status !== selectedStatus.value ||
+        (updatedOrder.tracking_number ?? "") !== trackingNumber ||
+        (updatedOrder.tracking_url ?? "") !== trackingUrl
+      ) {
+        throw new Error("No se pudieron verificar los datos del seguimiento.");
+      }
+
+      let notificationError: string | null = null;
+      try {
+        const { error: emailError } = await supabase.functions.invoke(
+          "order-shipping-email",
+          { body: { order_id: order.id } }
+        );
+        if (emailError) {
+          notificationError = emailError.message;
+          console.error(
+            "El envío se actualizó, pero no se pudo notificar al cliente:",
+            emailError
+          );
+        }
+      } catch (error) {
+        notificationError =
+          error instanceof Error ? error.message : "Error desconocido.";
+        console.error(
+          "El envío se actualizó, pero no se pudo notificar al cliente:",
+          error
+        );
+      }
+
+      setShippingUpdateMessage({
+        orderId: order.id,
+        text: notificationError
+          ? `Seguimiento guardado, pero no se pudo enviar el correo: ${notificationError}`
+          : "Seguimiento guardado y cliente notificado por correo.",
+      });
+      await loadOrders();
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "Error desconocido.";
+      console.error("No se pudo actualizar el seguimiento:", error);
+      setShippingUpdateMessage({
+        orderId: order.id,
+        text: `No se pudo actualizar el seguimiento: ${errorMessage}`,
+      });
+    } finally {
+      setShippingOrderId(null);
     }
   }
 
@@ -1193,6 +1360,77 @@ export default function AdminPage() {
                       )}
                     </div>
                   </footer>
+                  {order.status === "aprobado" && (
+                    <form
+                      className="admin-shipping-form"
+                      onSubmit={(event) => {
+                        void updateOrderShipping(order, event);
+                      }}
+                    >
+                      <h4>Seguimiento del envío</h4>
+                      <div className="admin-shipping-fields">
+                        <label>
+                          Estado
+                          <select
+                            name="shipping_status"
+                            defaultValue={order.shipping_status}
+                            disabled={shippingOrderId !== null}
+                          >
+                            {SHIPPING_STATUSES.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Número de guía
+                          <input
+                            name="tracking_number"
+                            type="text"
+                            maxLength={100}
+                            defaultValue={order.tracking_number ?? ""}
+                            placeholder="Ej. 1234567890"
+                            disabled={shippingOrderId !== null}
+                          />
+                        </label>
+                        <label>
+                          Enlace de rastreo
+                          <input
+                            name="tracking_url"
+                            type="url"
+                            maxLength={2048}
+                            defaultValue={order.tracking_url ?? ""}
+                            placeholder="https://..."
+                            disabled={shippingOrderId !== null}
+                          />
+                        </label>
+                      </div>
+                      <p className="admin-shipping-help">
+                        Para marcarlo como recogido, en tránsito o entregado,
+                        ingresa la guía y el enlace HTTPS. El número será
+                        clicable en el correo del cliente.
+                      </p>
+                      <button
+                        className="admin-shipping-button"
+                        type="submit"
+                        disabled={
+                          shippingOrderId !== null ||
+                          reviewingOrderId !== null ||
+                          saving
+                        }
+                      >
+                        {shippingOrderId === order.id
+                          ? "Guardando..."
+                          : "Guardar y notificar al cliente"}
+                      </button>
+                      {shippingUpdateMessage?.orderId === order.id && (
+                        <p style={styles.message} role="status">
+                          {shippingUpdateMessage.text}
+                        </p>
+                      )}
+                    </form>
+                  )}
                 </article>
               ))}
             </div>
