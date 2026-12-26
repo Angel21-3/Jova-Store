@@ -110,6 +110,8 @@ function getCarouselSlides(
   ];
 }
 
+const ALL_CATEGORIES = "Todas";
+
 function scrollToCatalog() {
   document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
 }
@@ -211,6 +213,7 @@ export default function Home() {
   const [slides, setSlides] = useState<CarouselSlide[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
+  const [categoryFilter, setCategoryFilter] = useState(ALL_CATEGORIES);
   const [sort, setSort] = useState<SortOption>("recent");
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -305,17 +308,14 @@ export default function Home() {
     return () => subscription.unsubscribe();
   }, [supabase]);
 
-  const filterOptions = Array.from(
-    new Set([
-      "Todos",
-      ...(products.some((product) => product.discount_percent)
-        ? [OFFERS_FILTER]
-        : []),
-      "En stock",
-      "Bajo pedido",
-      ...categories,
-    ])
-  );
+  const filterOptions = [
+    "Todos",
+    ...(products.some((product) => product.discount_percent)
+      ? [OFFERS_FILTER]
+      : []),
+    "En stock",
+    "Bajo pedido",
+  ];
 
   useEffect(() => {
     const savedCart = window.localStorage.getItem("jova-cart");
@@ -340,6 +340,18 @@ export default function Home() {
     window.localStorage.setItem("jova-cart", JSON.stringify(cart));
   }, [cart]);
 
+  /** Opens one filter or category from outside the catalog controls. */
+  function openFilter(value: string) {
+    const isCategory = ![
+      "Todos",
+      OFFERS_FILTER,
+      "En stock",
+      "Bajo pedido",
+    ].includes(value);
+    setFilter(isCategory ? "Todos" : value);
+    setCategoryFilter(isCategory ? value : ALL_CATEGORIES);
+  }
+
   useEffect(() => {
     if (loading) return;
 
@@ -349,7 +361,7 @@ export default function Home() {
     const category = parameters.get("categoria");
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (query) setSearch(query);
-    if (category) setFilter(category);
+    if (category) openFilter(category);
     if (query || category) scrollToCatalog();
 
     if (window.location.hash === "#carrito") {
@@ -468,10 +480,12 @@ export default function Home() {
       const matchesFilter =
         filter === "Todos" ||
         (filter === OFFERS_FILTER && Boolean(product.discount_percent)) ||
-        getProductAvailability(product) === filter ||
-        product.category === filter;
+        getProductAvailability(product) === filter;
+      const matchesCategory =
+        categoryFilter === ALL_CATEGORIES ||
+        product.category === categoryFilter;
 
-      return matchesSearch && matchesFilter;
+      return matchesSearch && matchesFilter && matchesCategory;
     });
 
     if (sort === "price-asc") {
@@ -483,7 +497,7 @@ export default function Home() {
     }
 
     return matches;
-  }, [products, search, filter, sort]);
+  }, [products, search, filter, categoryFilter, sort]);
 
   // Without anything in the carousel, the home page keeps its own cover.
   const showHero = !loading && slides.length === 0;
@@ -543,11 +557,11 @@ export default function Home() {
           onChange={setSearch}
           onSelectCategory={(category) => {
             setSearch("");
-            setFilter(category);
+            openFilter(category);
             scrollToCatalog();
           }}
           onShowResults={() => {
-            setFilter("Todos");
+            openFilter("Todos");
             scrollToCatalog();
           }}
         />
@@ -632,42 +646,11 @@ export default function Home() {
         </nav>
       </header>
 
-      <nav className="category-strip" aria-label="Categorías de productos">
-        <span>Categorías</span>
-        <button
-          type="button"
-          className={filter === "Todos" ? "active" : ""}
-          onClick={() => {
-            setFilter("Todos");
-            document
-              .getElementById("catalogo")
-              ?.scrollIntoView({ behavior: "smooth" });
-          }}
-        >
-          Ver todos
-        </button>
-        {categories.map((category) => (
-          <button
-            type="button"
-            className={filter === category ? "active" : ""}
-            key={category}
-            onClick={() => {
-              setFilter(category);
-              document
-                .getElementById("catalogo")
-                ?.scrollIntoView({ behavior: "smooth" });
-            }}
-          >
-            {category}
-          </button>
-        ))}
-      </nav>
-
       <HomeCarousel
         slides={slides}
         onSelectFilter={(selectedFilter) => {
           setSearch("");
-          setFilter(selectedFilter);
+          openFilter(selectedFilter);
           scrollToCatalog();
         }}
       />
@@ -758,17 +741,37 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="filters" aria-label="Filtros del catálogo">
-          {filterOptions.map((category) => (
-            <button
-              key={category}
-              type="button"
-              className={filter === category ? "active" : ""}
-              aria-pressed={filter === category}
-              onClick={() => setFilter(category)}
-            >
-              {category}
-            </button>
+        <div className="catalog-filters">
+          {[
+            {
+              label: "Mostrar",
+              options: filterOptions,
+              selected: filter,
+              select: setFilter,
+            },
+            {
+              label: "Categorías",
+              options: [ALL_CATEGORIES, ...categories],
+              selected: categoryFilter,
+              select: setCategoryFilter,
+            },
+          ].map((group) => (
+            <div className="filter-group" key={group.label}>
+              <span aria-hidden="true">{group.label}</span>
+              <div className="filters" role="group" aria-label={group.label}>
+                {group.options.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className={group.selected === option ? "active" : ""}
+                    aria-pressed={group.selected === option}
+                    onClick={() => group.select(option)}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
 
@@ -858,13 +861,15 @@ export default function Home() {
                 Escríbenos; podemos conseguirlo bajo pedido.
               </span>
 
-              {(search || filter !== "Todos") && (
+              {(search ||
+                filter !== "Todos" ||
+                categoryFilter !== ALL_CATEGORIES) && (
                 <button
                   type="button"
                   className="clear-filters"
                   onClick={() => {
                     setSearch("");
-                    setFilter("Todos");
+                    openFilter("Todos");
                   }}
                 >
                   Ver todos los productos

@@ -48,10 +48,6 @@ button,input { font:inherit; }
 .account-dropdown small { display:block; margin-bottom:13px; color:var(--muted); overflow-wrap:anywhere; }
 .account-dropdown .account-signin { display:block; margin:13px 0 14px; padding:12px 10px; border-radius:7px; background:var(--purple); color:#fff; text-align:center; font-weight:800; }
 .account-dropdown .account-orders { display:block; color:var(--purple); font-size:14px; }
-.category-strip { max-width:1200px; margin:0 auto 18px; padding:12px 28px; display:flex; align-items:center; gap:9px; overflow-x:auto; border-top:1px solid var(--line); border-bottom:1px solid var(--line); white-space:nowrap; scrollbar-width:thin; }
-.category-strip span { margin-right:5px; color:var(--muted); font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; }
-.category-strip button { cursor:pointer; padding:8px 13px; border:1px solid var(--line); border-radius:999px; background:#fff; font-size:13px; font-weight:680; }
-.category-strip button.active { color:#fff; background:var(--ink); border-color:var(--ink); }
 .brand { display:flex; align-items:center; gap:10px; font-weight:900; letter-spacing:-.04em; font-size:20px; }
 .brand b {
   color: var(--purple);
@@ -1912,4 +1908,17 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 @media (max-width: 760px) {
   .trust-strip { flex-direction: column; align-items: center; gap: 7px; padding: 14px 20px; font-size: 14px; }
   .trust-strip + .catalog { padding-top: 32px; }
+}
+
+.catalog-filters { display: grid; gap: 14px; margin: 28px 0 30px; }
+.filter-group { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; }
+.filter-group > span { padding-top: 10px; color: var(--muted); font-size: 14px; font-weight: 750; }
+.filter-group .filters { margin: 0; padding-inline: 0; }
+
+@media (max-width: 760px) {
+  .catalog-filters { gap: 12px; margin: 20px 0 22px; }
+  .filter-group { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .filter-group > span { padding-top: 0; }
+  .filter-group .filters { padding: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .filter-group .filters button { flex: none; min-height: 42px; }
 }
