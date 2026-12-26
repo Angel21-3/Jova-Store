@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { CheckoutSection } from "../../components/checkout-section";
+import { SiteHeader } from "../../components/site-header";
+import { notifyCartChange } from "../../utils/cart";
 import { PaymentInstructions } from "../../components/payment-instructions";
 import { createClient } from "../../utils/supabase/client";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
@@ -269,7 +271,12 @@ export default function AccountPage() {
       try {
         // Restore the cart after hydration because localStorage is browser-only.
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setCart(JSON.parse(savedCart) as CartItem[]);
+        setCart(
+          // Products on request are arranged over WhatsApp, not bought here.
+          (JSON.parse(savedCart) as CartItem[]).filter(
+            (item) => item.status !== "Bajo pedido"
+          )
+        );
       } catch {
         window.localStorage.removeItem("jova-cart");
       }
@@ -671,6 +678,7 @@ Dirección: ${address}`;
       receiptAttached: receiptPath !== null,
     });
     window.localStorage.removeItem("jova-cart");
+    notifyCartChange();
     setCart([]);
     setReceiptFile(null);
     setCheckoutChannel(null);
@@ -724,22 +732,7 @@ Dirección: ${address}`;
 
   return (
     <main className="account-page">
-      <header className="account-header">
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a className="brand" href="/">
-          <img
-            className="brand-wordmark"
-            src="/jova-wordmark.webp"
-            alt="Jova Store"
-            width={498}
-            height={300}
-          />
-        </a>
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a className="account-store-link" href="/">
-          Volver a la tienda
-        </a>
-      </header>
+      <SiteHeader supabase={supabase} />
 
       <section
         className={`account-content${
@@ -1017,6 +1010,7 @@ Dirección: ${address}`;
             )}
 
             <div className="account-dashboard-main">
+            {!isCheckingOut && (
             <div className="account-title-row">
               <div>
                 <p className="eyebrow">MI CUENTA</p>
@@ -1026,6 +1020,7 @@ Dirección: ${address}`;
                 Cerrar sesión
               </button>
             </div>
+            )}
 
             {accountSection === "ordenes" &&
               orderConfirmation &&
@@ -1093,6 +1088,15 @@ Dirección: ${address}`;
             )}
 
             {isCheckingOut ? (
+              <>
+              <ol className="checkout-steps" aria-label="Pasos de la compra">
+                <li className="done">
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                  <a href="/#carrito">Carrito</a>
+                </li>
+                <li aria-current="step">Datos y pago</li>
+                <li>Confirmación</li>
+              </ol>
               <section className="account-card order-checkout">
                 <p className="eyebrow">
                   {checkoutChannel === "whatsapp"
@@ -1276,6 +1280,7 @@ Dirección: ${address}`;
                   </form>
                 )}
               </section>
+              </>
             ) : null}
 
             {accountSection === "informacion-personal" && (

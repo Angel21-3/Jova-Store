@@ -8,9 +8,10 @@ import {
   getProductStock,
 } from "../../../utils/inventory";
 import { ProductCard } from "../../../components/product-card";
+import { SiteHeader } from "../../../components/site-header";
+import { notifyCartChange } from "../../../utils/cart";
+import { productInquiryLink } from "../../../utils/product-inquiry";
 import { getProductImages } from "../../../utils/product-images";
-
-const WHATSAPP = "593990343496";
 
 type Product = {
   id: string;
@@ -98,22 +99,6 @@ export default function ProductPage() {
     };
   }, [product, supabase]);
 
-  function whatsappLink() {
-    if (!product) {
-      return "#";
-    }
-
-    const message = `Hola Jova Store, quiero consultar por este producto:
-
-${product.name}
-Precio: $${Number(product.price).toFixed(2)}
-Disponibilidad: ${getProductAvailability(product)}`;
-
-    return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
-      message
-    )}`;
-  }
-
   function getStock() {
     return product ? getProductStock(product) : 0;
   }
@@ -123,10 +108,8 @@ Disponibilidad: ${getProductAvailability(product)}`;
       return;
     }
 
+    if (getProductAvailability(product) !== "En stock") return;
     const available = getStock();
-    if (available < 1) {
-      return;
-    }
 
     try {
       const savedCart = window.localStorage.getItem("jova-cart");
@@ -149,6 +132,7 @@ Disponibilidad: ${getProductAvailability(product)}`;
         : [...cart, { ...product, quantity: quantityToAdd }];
 
       window.localStorage.setItem("jova-cart", JSON.stringify(updatedCart));
+      notifyCartChange();
       setCartMessage("Producto agregado al carrito.");
     } catch (error) {
       console.error("No se pudo actualizar el carrito.", error);
@@ -208,6 +192,7 @@ Disponibilidad: ${getProductAvailability(product)}`;
     );
   }
 
+  const availability = getProductAvailability(product);
   const productImages = getProductImages(product);
   const activeImage = productImages.includes(selectedImage)
     ? selectedImage
@@ -215,23 +200,12 @@ Disponibilidad: ${getProductAvailability(product)}`;
 
   return (
     <main className="product-page">
-      <header className="product-header">
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a href="/" className="product-brand">
-          <img
-            className="brand-wordmark"
-            src="/jova-wordmark.webp"
-            alt="Jova Store"
-            width={498}
-            height={300}
-          />
-        </a>
+      <SiteHeader supabase={supabase} />
 
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a href="/" className="catalog-link">
-          Volver al catálogo
-        </a>
-      </header>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a href="/#catalogo" className="catalog-link">
+        <span aria-hidden="true">←</span> Volver al catálogo
+      </a>
 
       <section className="product-detail">
         <div className="detail-gallery">
@@ -243,14 +217,14 @@ Disponibilidad: ${getProductAvailability(product)}`;
 
             <span
               className={`detail-badge ${
-                getProductAvailability(product) === "En stock"
+                availability === "En stock"
                   ? "stock"
-                  : getProductAvailability(product) === "Bajo pedido"
+                  : availability === "Bajo pedido"
                     ? "order"
                     : "sold-out"
               }`}
             >
-              {getProductAvailability(product)}
+              {availability}
             </span>
           </div>
           {productImages.length > 1 && (
@@ -284,12 +258,20 @@ Disponibilidad: ${getProductAvailability(product)}`;
           <h1>{product.name}</h1>
 
           <p className="detail-availability">
-            <span className={getStock() > 0 ? "available-dot" : "unavailable-dot"} />
-            {getStock() > 0
+            <span
+              className={
+                availability === "En stock"
+                  ? "available-dot"
+                  : availability === "Bajo pedido"
+                    ? "order-dot"
+                    : "unavailable-dot"
+              }
+            />
+            {availability === "En stock"
               ? `En stock · ${getStock()} ${
                   getStock() === 1 ? "disponible" : "disponibles"
                 }`
-              : getProductAvailability(product) === "Bajo pedido"
+              : availability === "Bajo pedido"
                 ? "Disponible bajo pedido"
                 : "Agotado"}
           </p>
@@ -299,11 +281,12 @@ Disponibilidad: ${getProductAvailability(product)}`;
           </p>
 
           <p className="detail-description">
-            Figura original disponible en Jova Store. Realizamos envíos seguros
-            a todo Ecuador.
+            {availability === "Bajo pedido"
+              ? "Esta figura se consigue bajo pedido. Escríbenos por WhatsApp para confirmar disponibilidad, precio y tiempo de entrega."
+              : "Figura original disponible en Jova Store. Realizamos envíos seguros a todo Ecuador."}
           </p>
 
-          {getStock() > 0 ? (
+          {availability === "En stock" ? (
             <>
               <div className="purchase-row">
                 <div className="quantity-control" aria-label="Cantidad">
@@ -339,14 +322,15 @@ Disponibilidad: ${getProductAvailability(product)}`;
               {cartMessage && (
                 <p className="cart-message" role="status">{cartMessage}</p>
               )}
-              <a className="checkout-link" href="/cuenta?checkout=whatsapp">
-                Continuar al carrito
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a className="checkout-link" href="/#carrito">
+                Ver mi carrito
               </a>
             </>
-          ) : product.status === "Bajo pedido" ? (
+          ) : availability === "Bajo pedido" ? (
             <a
               className="whatsapp-button"
-              href={whatsappLink()}
+              href={productInquiryLink(product)}
               target="_blank"
               rel="noreferrer"
             >
@@ -387,38 +371,23 @@ Disponibilidad: ${getProductAvailability(product)}`;
           font-family: var(--font-geist), Arial, sans-serif;
         }
 
-        .product-header {
-          min-height: 76px;
-          padding: 10px max(25px, calc((100vw - 1150px) / 2));
-          background: white;
-          border-bottom: 1px solid var(--line);
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 20px;
-        }
-
-        .product-brand {
-          display: flex;
-          align-items: center;
-          gap: 11px;
-          color: var(--ink);
-          text-decoration: none;
-          font-size: 21px;
-        }
-
         .catalog-link {
-          padding: 11px 16px;
-          background: var(--purple);
-          color: white;
-          border-radius: 9px;
-          font-weight: 800;
-          text-decoration: none;
+          display: block;
+          width: min(1280px, calc(100% - 48px));
+          margin: 22px auto 0;
+          color: var(--purple);
+          font-size: 14px;
+          font-weight: 750;
+        }
+
+        .catalog-link:hover {
+          text-decoration: underline;
+          text-underline-offset: 3px;
         }
 
         .product-detail {
           width: min(1280px, calc(100% - 48px));
-          margin: 42px auto 70px;
+          margin: 20px auto 70px;
           display: grid;
           grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr);
           gap: clamp(35px, 7vw, 100px);
@@ -552,11 +521,16 @@ Disponibilidad: ${getProductAvailability(product)}`;
         }
 
         .available-dot,
+        .order-dot,
         .unavailable-dot {
           width: 9px;
           height: 9px;
           border-radius: 50%;
           background: #138a56;
+        }
+
+        .order-dot {
+          background: var(--purple);
         }
 
         .unavailable-dot {
@@ -635,7 +609,7 @@ Disponibilidad: ${getProductAvailability(product)}`;
           box-shadow: none;
         }
 
-        .purchase-row .whatsapp-button {
+        .detail-information .whatsapp-button {
           width: 100%;
         }
 
@@ -723,8 +697,8 @@ Disponibilidad: ${getProductAvailability(product)}`;
             padding: 8px 2px 20px;
           }
 
-          .product-header {
-            padding: 10px 17px;
+          .catalog-link {
+            width: calc(100% - 32px);
           }
 
           .detail-kicker {

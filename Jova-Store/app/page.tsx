@@ -13,6 +13,7 @@ import {
   formatShippingCost,
   getServientregaShippingCost,
 } from "../utils/shipping";
+import { productInquiryLink } from "../utils/product-inquiry";
 import { normalizeText } from "../utils/text";
 
 const WHATSAPP = "593990343496";
@@ -55,21 +56,9 @@ function cartSignature(cart: CartItem[]) {
     .join("|");
 }
 
-function whatsappLink(product?: Product) {
-  const message = product
-    ? `Hola Jova Store, quiero pedir este producto:
-${product.name}
-Precio: $${Number(product.price).toFixed(2)}
-Disponibilidad: ${getProductAvailability(product)}`
-    : "Hola Jova Store, quiero consultar por sus productos disponibles.";
-
-  return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`;
-}
-
-function productInquiryLink(product: Product) {
-  const message = `Hola Jova Store, quisiera consultar disponibilidad y precio de:
-${product.name}
-Precio: $${Number(product.price).toFixed(2)}`;
+function whatsappLink() {
+  const message =
+    "Hola Jova Store, quiero consultar por sus productos disponibles.";
 
   return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`;
 }
@@ -270,6 +259,25 @@ export default function Home() {
   useEffect(() => {
     window.localStorage.setItem("jova-cart", JSON.stringify(cart));
   }, [cart]);
+
+  useEffect(() => {
+    if (loading) return;
+
+    // Other pages link here to search, open a category or open the cart.
+    const parameters = new URLSearchParams(window.location.search);
+    const query = parameters.get("buscar");
+    const category = parameters.get("categoria");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (query) setSearch(query);
+    if (category) setFilter(category);
+    if (query || category) scrollToCatalog();
+
+    if (window.location.hash === "#carrito") {
+      setCartOpen(true);
+      // Reloading the page should not open the cart again.
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [loading]);
 
   useEffect(() => {
     if (!cartOpen) return;
