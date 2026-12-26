@@ -485,8 +485,11 @@ export default function Home() {
     return matches;
   }, [products, search, filter, sort]);
 
+  // Without anything in the carousel, the home page keeps its own cover.
+  const showHero = !loading && slides.length === 0;
+
   return (
-    <main>
+    <main id="inicio">
       <div className="shipping-promo">
         <div className="shipping-promo-content">
           <span className="shipping-promo-icon" aria-hidden="true">
@@ -669,53 +672,67 @@ export default function Home() {
         }}
       />
 
-      <section className="hero" id="inicio">
-        <div className="hero-copy">
-          <p className="eyebrow">FUNKOS 100% ORIGINALES</p>
+      {loading && <div className="carousel-loading" aria-hidden="true" />}
 
-          <h1>Tu próximo Funko favorito está aquí.</h1>
+      {showHero ? (
+        <section className="hero">
+          <div className="hero-copy">
+            <p className="eyebrow">FUNKOS 100% ORIGINALES</p>
 
-          <p>
-            Encuentra personajes increíbles, consulta su disponibilidad
-            y pide fácilmente por WhatsApp. Hacemos envíos a todo Ecuador.
-          </p>
+            <h1>Tu próximo Funko favorito está aquí.</h1>
 
-          <div className="hero-actions">
-            <a className="button primary" href="#catalogo">
-              Ver catálogo <span>↓</span>
-            </a>
+            <p>
+              Encuentra personajes increíbles, consulta su disponibilidad
+              y pide fácilmente por WhatsApp. Hacemos envíos a todo Ecuador.
+            </p>
 
-            <a
-              className="button secondary"
-              href={whatsappLink()}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Hablar con nosotros
-            </a>
+            <div className="hero-actions">
+              <a className="button primary" href="#catalogo">
+                Ver catálogo <span>↓</span>
+              </a>
+
+              <a
+                className="button secondary"
+                href={whatsappLink()}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Hablar con nosotros
+              </a>
+            </div>
+
+            <div className="trust-row">
+              <span>✓ Productos originales</span>
+              <span>✓ Envíos nacionales</span>
+              <span>✓ Atención directa</span>
+            </div>
           </div>
 
-          <div className="trust-row">
-            <span>✓ Productos originales</span>
-            <span>✓ Envíos nacionales</span>
-            <span>✓ Atención directa</span>
+          <div className="hero-art">
+            <img
+              className="hero-logo"
+              src="/jova-logo.png"
+              alt="Jova Store"
+            />
           </div>
-        </div>
-
-        <div className="hero-art">
-          <img
-            className="hero-logo"
-            src="/jova-logo.png"
-            alt="Jova Store"
-          />
-        </div>
-      </section>
+        </section>
+      ) : (
+        <ul className="trust-strip">
+          <li>Funkos 100% originales</li>
+          <li>Envíos a todo Ecuador</li>
+          <li>Atención directa por WhatsApp</li>
+        </ul>
+      )}
 
       <section className="catalog" id="catalogo">
         <div className="section-heading">
           <div>
             <p className="eyebrow">NUESTRO CATÁLOGO</p>
-            <h2>Elige tu favorito</h2>
+            {showHero ? (
+              <h2>Elige tu favorito</h2>
+            ) : (
+              <h1>Tu próximo Funko favorito está aquí</h1>
+            )}
           </div>
 
           <div className="catalog-tools">

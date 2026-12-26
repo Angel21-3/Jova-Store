@@ -1890,3 +1890,26 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
   .carousel-button { margin-top: 18px; }
   .admin-promo-list .admin-account-actions { width: 100%; grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Reserves the carousel space while the store loads. */
+.carousel-loading { min-height: 500px; background: var(--purple-dark); }
+.trust-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 48px;
+  margin: 0;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--line);
+  background: white;
+  font-size: 15px;
+  font-weight: 750;
+  list-style: none;
+}
+.trust-strip li::before { content: "✓"; margin-right: 8px; color: var(--purple); font-weight: 900; }
+.trust-strip + .catalog { padding-top: 44px; }
+
+@media (max-width: 760px) {
+  .trust-strip { flex-direction: column; align-items: center; gap: 7px; padding: 14px 20px; font-size: 14px; }
+  .trust-strip + .catalog { padding-top: 32px; }
+}
