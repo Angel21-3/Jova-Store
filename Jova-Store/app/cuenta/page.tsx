@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import { CheckoutSection } from "../../components/checkout-section";
 import { PaymentInstructions } from "../../components/payment-instructions";
 import { createClient } from "../../utils/supabase/client";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
@@ -1108,96 +1109,127 @@ Dirección: ${address}`;
                   </p>
                 ) : (
                   <form className="account-form" onSubmit={submitOrder}>
-                    <label>
-                      Nombre
-                      <input
-                        value={firstName}
-                        onChange={(event) => setFirstName(event.target.value)}
-                        autoComplete="given-name"
-                        required
-                      />
-                    </label>
-                    <label>
-                      Apellido
-                      <input
-                        value={lastName}
-                        onChange={(event) => setLastName(event.target.value)}
-                        autoComplete="family-name"
-                        required
-                      />
-                    </label>
-                    <label>
-                      Cédula
-                      <input
-                        value={cedula}
-                        onChange={(event) => setCedula(event.target.value)}
-                        inputMode="numeric"
-                        minLength={10}
-                        maxLength={10}
-                        pattern="[0-9]{10}"
-                        title="Ingresa los 10 dígitos de tu cédula."
-                        required
-                      />
-                    </label>
-                    <label>
-                      Número de teléfono
-                      <input
-                        type="tel"
-                        value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
-                        autoComplete="tel"
-                        minLength={7}
-                        pattern="[0-9+\(\) \-]{7,20}"
-                        required
-                      />
-                    </label>
-                    <label>
-                      Ciudad
-                      <input
-                        value={city}
-                        onChange={(event) => setCity(event.target.value)}
-                        autoComplete="address-level2"
-                        required
-                      />
-                    </label>
-                    <label>
-                      Dirección de entrega
-                      <textarea
-                        value={address}
-                        onChange={(event) => setAddress(event.target.value)}
-                        autoComplete="street-address"
-                        rows={3}
-                        required
-                      />
-                    </label>
-                    <h3>Resumen del pedido</h3>
-                    <ul className="checkout-items">
-                      {cart.map((item) => (
-                        <li key={item.id}>
-                          {item.image_url ? (
-                            <img
-                              className="checkout-product-image"
-                              src={item.image_url}
-                              alt={item.name}
-                            />
-                          ) : null}
-                          <span>
-                            {item.name} × {item.quantity}
-                          </span>
-                          <b>
-                            ${(Number(item.price) * item.quantity).toFixed(2)}
-                          </b>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="checkout-totals">
-                      <span>Subtotal: ${cartSubtotal.toFixed(2)}</span>
-                      <span>
-                        Envío Servientrega:{" "}
-                        {formatShippingCost(cartShippingCost)}
-                      </span>
-                      <strong>Total: ${cartTotal.toFixed(2)}</strong>
-                    </div>
+                    <CheckoutSection
+                      icon="person"
+                      title="¿Quién recibe el pedido?"
+                      description="Escribe los datos como aparecen en tu cédula."
+                    >
+                      <div className="checkout-fields">
+                        <label>
+                          Nombre
+                          <input
+                            value={firstName}
+                            onChange={(event) => setFirstName(event.target.value)}
+                            autoComplete="given-name"
+                            required
+                          />
+                        </label>
+                        <label>
+                          Apellido
+                          <input
+                            value={lastName}
+                            onChange={(event) => setLastName(event.target.value)}
+                            autoComplete="family-name"
+                            required
+                          />
+                        </label>
+                        <label>
+                          Cédula
+                          <input
+                            value={cedula}
+                            onChange={(event) => setCedula(event.target.value)}
+                            inputMode="numeric"
+                            minLength={10}
+                            maxLength={10}
+                            placeholder="10 números"
+                            pattern="[0-9]{10}"
+                            title="Ingresa los 10 dígitos de tu cédula."
+                            required
+                          />
+                        </label>
+                        <label>
+                          Número de teléfono
+                          <input
+                            type="tel"
+                            value={phone}
+                            onChange={(event) => setPhone(event.target.value)}
+                            autoComplete="tel"
+                            placeholder="099 123 4567"
+                            minLength={7}
+                            pattern="[0-9+\(\) \-]{7,20}"
+                            required
+                          />
+                        </label>
+                      </div>
+                    </CheckoutSection>
+                    <CheckoutSection
+                      icon="place"
+                      title="¿Dónde lo entregamos?"
+                      description="Enviamos por Servientrega a todo el Ecuador."
+                    >
+                      <div className="checkout-fields">
+                        <label className="checkout-field-wide">
+                          Ciudad
+                          <input
+                            value={city}
+                            onChange={(event) => setCity(event.target.value)}
+                            autoComplete="address-level2"
+                            placeholder="Quito"
+                            required
+                          />
+                        </label>
+                        <label className="checkout-field-wide">
+                          Dirección de entrega
+                          <textarea
+                            value={address}
+                            onChange={(event) => setAddress(event.target.value)}
+                            autoComplete="street-address"
+                            aria-describedby="address-hint"
+                            rows={3}
+                            required
+                          />
+                          <small id="address-hint">
+                            Incluye calles, número de casa y una referencia para
+                            encontrarte fácilmente.
+                          </small>
+                        </label>
+                      </div>
+                    </CheckoutSection>
+                    <CheckoutSection icon="order" title="Resumen del pedido">
+                      <ul className="checkout-items">
+                        {cart.map((item) => (
+                          <li key={item.id}>
+                            {item.image_url ? (
+                              <img
+                                className="checkout-product-image"
+                                src={item.image_url}
+                                alt={item.name}
+                              />
+                            ) : null}
+                            <span>
+                              {item.name} × {item.quantity}
+                            </span>
+                            <b>
+                              ${(Number(item.price) * item.quantity).toFixed(2)}
+                            </b>
+                          </li>
+                        ))}
+                      </ul>
+                      <dl className="checkout-totals">
+                        <div>
+                          <dt>Subtotal</dt>
+                          <dd>${cartSubtotal.toFixed(2)}</dd>
+                        </div>
+                        <div>
+                          <dt>Envío Servientrega</dt>
+                          <dd>{formatShippingCost(cartShippingCost)}</dd>
+                        </div>
+                        <div className="checkout-grand-total">
+                          <dt>Total</dt>
+                          <dd>${cartTotal.toFixed(2)}</dd>
+                        </div>
+                      </dl>
+                    </CheckoutSection>
                     <PaymentInstructions supabase={supabase} total={cartTotal} />
                     <label className="receipt-upload">
                       Adjunta tu comprobante (puedes enviarlo después)

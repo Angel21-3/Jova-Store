@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HeaderSearch } from "../components/header-search";
+import { ProductCard } from "../components/product-card";
 import { createClient } from "../utils/supabase/client";
 import {
   getProductAvailability,
@@ -696,72 +697,37 @@ export default function Home() {
               const stock = getProductStock(product);
 
               return (
-                <article className="product-card" key={product.id}>
-                  <a
-                    className="product-image"
-                    href={`/producto/${encodeURIComponent(product.id)}`}
-                    aria-label={`Ver detalles de ${product.name}`}
-                  >
-                    <img
-                      src={product.image_url}
-                      alt={`Foto de ${product.name}`}
-                      loading="lazy"
-                      decoding="async"
-                    />
-
-                    <span
-                      className={`badge ${
-                        availability === "En stock"
-                          ? "stock"
-                          : availability === "Bajo pedido"
-                            ? "order"
-                            : "sold-out"
-                      }`}
-                    >
-                      {availability}
-                    </span>
-                    {stock > 0 && (
-                      <span className="stock-count">
-                        {stock} {stock === 1 ? "disponible" : "disponibles"}
-                      </span>
-                    )}
-                  </a>
-
-                  <div className="product-info">
-                    <p>{product.category}</p>
-                    <h3>
-                      <a href={`/producto/${encodeURIComponent(product.id)}`}>
-                        {product.name}
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  action={
+                    availability === "Bajo pedido" ? (
+                      <a
+                        className="add-cart"
+                        href={productInquiryLink(product)}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Consultar ${product.name} por WhatsApp`}
+                      >
+                        Consultar
                       </a>
-                    </h3>
-
-                    <div className="price-row">
-                      <strong>
-                        ${Number(product.price).toFixed(2)}
-                      </strong>
-
-                      {availability === "Bajo pedido" ? (
-                        <a
-                          className="add-cart"
-                          href={productInquiryLink(product)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Consultar WhatsApp
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          className="add-cart"
-                          onClick={() => addToCart(product)}
-                          disabled={stock < 1}
-                        >
-                          {stock < 1 ? "Agotado" : "Agregar"}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </article>
+                    ) : (
+                      <button
+                        type="button"
+                        className="add-cart"
+                        onClick={() => addToCart(product)}
+                        disabled={stock < 1}
+                        aria-label={
+                          stock < 1
+                            ? `${product.name} agotado`
+                            : `Agregar ${product.name} al carrito`
+                        }
+                      >
+                        {stock < 1 ? "Agotado" : "Agregar"}
+                      </button>
+                    )
+                  }
+                />
               );
             })}
           </div>

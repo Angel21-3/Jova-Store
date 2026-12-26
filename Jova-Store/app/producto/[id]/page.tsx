@@ -7,6 +7,7 @@ import {
   getProductAvailability,
   getProductStock,
 } from "../../../utils/inventory";
+import { ProductCard } from "../../../components/product-card";
 import { getProductImages } from "../../../utils/product-images";
 
 const WHATSAPP = "593990343496";
@@ -371,48 +372,9 @@ Disponibilidad: ${getProductAvailability(product)}`;
         <section className="related-products" aria-labelledby="related-title">
           <h2 id="related-title">También te puede gustar</h2>
           <div className="product-grid">
-            {relatedProducts.map((related) => {
-              const availability = getProductAvailability(related);
-
-              return (
-                <article className="product-card" key={related.id}>
-                  <a
-                    className="product-image"
-                    href={`/producto/${encodeURIComponent(related.id)}`}
-                    aria-label={`Ver detalles de ${related.name}`}
-                  >
-                    <img
-                      src={related.image_url}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <span
-                      className={`badge ${
-                        availability === "En stock"
-                          ? "stock"
-                          : availability === "Bajo pedido"
-                            ? "order"
-                            : "sold-out"
-                      }`}
-                    >
-                      {availability}
-                    </span>
-                  </a>
-                  <div className="product-info">
-                    <p>{related.category}</p>
-                    <h3>
-                      <a href={`/producto/${encodeURIComponent(related.id)}`}>
-                        {related.name}
-                      </a>
-                    </h3>
-                    <div className="price-row">
-                      <strong>${Number(related.price).toFixed(2)}</strong>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+            {relatedProducts.map((related) => (
+              <ProductCard key={related.id} product={related} />
+            ))}
           </div>
         </section>
       )}
