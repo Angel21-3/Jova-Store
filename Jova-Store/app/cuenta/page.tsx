@@ -34,6 +34,8 @@ type Order = {
   total: number | string;
   shipping_cost: number | string;
   status: string;
+  shipping_status: string | null;
+  tracking_url: string | null;
   source: string;
   payment_method: string;
   created_at: string;
@@ -85,6 +87,12 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   pendiente: "Pendiente de aprobación",
   aprobado: "Aprobado",
   rechazado: "Rechazado",
+};
+const SHIPPING_STATUS_LABELS: Record<string, string> = {
+  pedido_recibido: "Pedido recibido",
+  recogido: "Recogido",
+  en_transito: "En tránsito",
+  entregado: "Entregado",
 };
 
 export default function AccountPage() {
@@ -146,7 +154,7 @@ export default function AccountPage() {
     const { data, error } = await supabase
       .from("orders")
       .select(
-        "id,order_sequence,total,shipping_cost,status,source,payment_method,created_at,receipt_path,order_items(product_name,image_url,quantity,unit_price,subtotal)"
+        "id,order_sequence,total,shipping_cost,status,shipping_status,tracking_url,source,payment_method,created_at,receipt_path,order_items(product_name,image_url,quantity,unit_price,subtotal)"
       )
       .order("created_at", { ascending: false });
 
@@ -629,28 +637,6 @@ export default function AccountPage() {
     const orderNumber = savedOrder
       ? formatOrderNumber(savedOrder.order_sequence)
       : null;
-    let orderEmailError: string | null = null;
-    try {
-      const { error: emailError } = await supabase.functions.invoke(
-        "order-pending-email",
-        { body: { order_id: orderId } }
-      );
-      if (emailError) {
-        orderEmailError = emailError.message;
-        console.error(
-          "El pedido se guardó, pero no se pudo enviar el correo de confirmación:",
-          emailError
-        );
-      }
-    } catch (error) {
-      orderEmailError =
-        error instanceof Error ? error.message : "Error desconocido.";
-      console.error(
-        "El pedido se guardó, pero no se pudo enviar el correo de confirmación:",
-        error
-      );
-    }
-
     const whatsappMessage = `Hola Jova Store, registré el pedido ${
       orderNumber ?? "confirmado"
     }.
@@ -690,10 +676,7 @@ Dirección: ${address}`;
       `El pedido${orderReference} se guardó y está pendiente de verificación.` +
       (orderNumberLookupError
         ? ` No se pudo consultar su número: ${orderNumberLookupError}`
-        : "") +
-      (orderEmailError
-        ? ` No se pudo enviar el correo de confirmación: ${orderEmailError}`
-        : " Te enviamos un correo de confirmación.");
+        : "");
     setMessage(orderSavedMessage);
     await loadOrders();
 
@@ -1445,6 +1428,31 @@ Dirección: ${address}`;
                           {itemCount} {itemCount === 1 ? "artículo" : "artículos"}
                         </strong>
                       </div>
+                      {order.status === "aprobado" && (
+                        <div className="customer-order-shipping">
+                          <strong>
+                            Envío:{" "}
+                            {SHIPPING_STATUS_LABELS[order.shipping_status ?? ""] ??
+                              order.shipping_status ??
+                              "Pedido recibido"}
+                          </strong>
+                          {order.tracking_url ? (
+                            <a
+                              href={order.tracking_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Abrir seguimiento del pedido ${formatOrderNumber(order.order_sequence)}`}
+                            >
+                              Abrir enlace de rastreo
+                            </a>
+                          ) : (
+                            <span>
+                              El enlace de rastreo estará disponible cuando se
+                              despache el pedido.
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <div className="customer-order-products">
                         {orderItems.map((item, index) =>
                           item.image_url ? (

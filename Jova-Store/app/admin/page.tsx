@@ -5,6 +5,7 @@ import { createClient } from "../../utils/supabase/client";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
 import { formatShippingCost } from "../../utils/shipping";
+import { getProductImages } from "../../utils/product-images";
 import {
   getProductAvailability,
   getProductStock,
@@ -17,6 +18,7 @@ type Product = {
   category: string;
   status: string;
   image_url: string;
+  image_urls?: string[] | null;
   visible: boolean;
   stock_quantity?: number;
 };
@@ -81,6 +83,7 @@ export default function AdminPage() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [orderFilter, setOrderFilter] = useState<"all" | "pending">("all");
   const [orderReviewMessage, setOrderReviewMessage] = useState<{
     orderId: string;
     text: string;
@@ -95,14 +98,17 @@ export default function AdminPage() {
   const [category, setCategory] = useState("Otros");
   const [status, setStatus] = useState("En stock");
   const [stockQuantity, setStockQuantity] = useState("1");
-  const [image, setImage] = useState<File | null>(null);
+  const [images, setImages] = useState<File[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
 
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [currentImage, setCurrentImage] = useState("");
+  const [currentImages, setCurrentImages] = useState<string[]>([]);
 
   const [newCategory, setNewCategory] = useState("");
   const [message, setMessage] = useState("");
+  const pendingOrders = orders.filter((order) => order.status === "pendiente");
+  const visibleOrders =
+    orderFilter === "pending" ? pendingOrders : orders;
 
   const loadOrders = useCallback(async () => {
     const { data, error } = await supabase
@@ -335,37 +341,13 @@ export default function AdminPage() {
         );
       }
 
-      let notificationError: string | null = null;
-      try {
-        const { error: emailError } = await supabase.functions.invoke(
-          "order-status-email",
-          { body: { order_id: orderId } }
-        );
-        if (emailError) {
-          notificationError = emailError.message;
-          console.error(
-            "El pedido se actualizó, pero no se pudo notificar al cliente:",
-            emailError
-          );
-        }
-      } catch (error) {
-        notificationError =
-          error instanceof Error ? error.message : "Error desconocido.";
-        console.error(
-          "El pedido se actualizó, pero no se pudo notificar al cliente:",
-          error
-        );
-      }
-
       const decisionMessage =
         decision === "aprobado"
           ? "Pedido aprobado."
           : "Pedido rechazado y unidades devueltas al inventario.";
       setOrderReviewMessage({
         orderId,
-        text: notificationError
-          ? `${decisionMessage} No se pudo enviar el correo al cliente: ${notificationError}`
-          : `${decisionMessage} Se notificó al cliente por correo.`,
+        text: decisionMessage,
       });
       await loadData();
     } catch (error) {
@@ -407,10 +389,10 @@ export default function AdminPage() {
     const trackingNumber = getFormValue("tracking_number");
     let trackingUrl = getFormValue("tracking_url");
 
-    if (selectedStatus.value !== "pedido_recibido" && (!trackingNumber || !trackingUrl)) {
+    if (selectedStatus.value !== "pedido_recibido" && !trackingUrl) {
       setShippingUpdateMessage({
         orderId: order.id,
-        text: "Ingresa el número de guía y el enlace HTTPS de rastreo para ese estado.",
+        text: "Ingresa el enlace HTTPS de rastreo para ese estado.",
       });
       return;
     }
@@ -480,41 +462,19 @@ export default function AdminPage() {
         .single();
 
       if (verifyError) throw verifyError;
+      const expectedTrackingNumber =
+        trackingNumber || order.tracking_number || "";
       if (
         updatedOrder.shipping_status !== selectedStatus.value ||
-        (updatedOrder.tracking_number ?? "") !== trackingNumber ||
+        (updatedOrder.tracking_number ?? "") !== expectedTrackingNumber ||
         (updatedOrder.tracking_url ?? "") !== trackingUrl
       ) {
         throw new Error("No se pudieron verificar los datos del seguimiento.");
       }
 
-      let notificationError: string | null = null;
-      try {
-        const { error: emailError } = await supabase.functions.invoke(
-          "order-shipping-email",
-          { body: { order_id: order.id } }
-        );
-        if (emailError) {
-          notificationError = emailError.message;
-          console.error(
-            "El envío se actualizó, pero no se pudo notificar al cliente:",
-            emailError
-          );
-        }
-      } catch (error) {
-        notificationError =
-          error instanceof Error ? error.message : "Error desconocido.";
-        console.error(
-          "El envío se actualizó, pero no se pudo notificar al cliente:",
-          error
-        );
-      }
-
       setShippingUpdateMessage({
         orderId: order.id,
-        text: notificationError
-          ? `Seguimiento guardado, pero no se pudo enviar el correo: ${notificationError}`
-          : "Seguimiento guardado y cliente notificado por correo.",
+        text: "Seguimiento guardado.",
       });
       await loadOrders();
     } catch (error) {
@@ -624,7 +584,7 @@ export default function AdminPage() {
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!editingId && !image) {
+    if (!editingId && images.length === 0) {
       setMessage("Debes seleccionar una fotografía.");
       return;
     }
@@ -634,15 +594,19 @@ export default function AdminPage() {
       editingId ? "Guardando cambios..." : "Publicando producto..."
     );
 
-    let newImageName = "";
-    let finalImageUrl = currentImage;
+    const newImageNames: string[] = [];
 
     try {
-      if (image) {
+      const uploadedImages: Awaited<ReturnType<typeof uploadImage>>[] = [];
+      for (const image of images) {
         const uploadedImage = await uploadImage(image);
-        newImageName = uploadedImage.imageName;
-        finalImageUrl = uploadedImage.publicUrl;
+        newImageNames.push(uploadedImage.imageName);
+        uploadedImages.push(uploadedImage);
       }
+      const finalImageUrls = [
+        ...(editingId ? currentImages : []),
+        ...uploadedImages.map((image) => image.publicUrl),
+      ];
 
       if (editingId) {
         const { error } = await supabase
@@ -652,17 +616,14 @@ export default function AdminPage() {
             price: Number(price),
             category,
             status,
-            image_url: finalImageUrl,
+            image_url: finalImageUrls[0],
+            image_urls: finalImageUrls,
             stock_quantity: Math.max(0, Number(stockQuantity)),
           })
           .eq("id", editingId);
 
         if (error) {
           throw error;
-        }
-
-        if (image && currentImage) {
-          await removeStorageImage(currentImage);
         }
 
         setMessage("Producto editado correctamente.");
@@ -674,18 +635,13 @@ export default function AdminPage() {
             price: Number(price),
             category,
             status,
-            image_url: finalImageUrl,
+            image_url: finalImageUrls[0],
+            image_urls: finalImageUrls,
             visible: true,
             stock_quantity: Math.max(0, Number(stockQuantity)),
           });
 
         if (error) {
-          if (newImageName) {
-            await supabase.storage
-              .from("product-images")
-              .remove([newImageName]);
-          }
-
           throw error;
         }
 
@@ -696,6 +652,14 @@ export default function AdminPage() {
       await loadData();
     } catch (error) {
       console.error(error);
+      if (newImageNames.length > 0) {
+        const { error: cleanupError } = await supabase.storage
+          .from("product-images")
+          .remove(newImageNames);
+        if (cleanupError) {
+          console.error("No se pudieron limpiar las fotos cargadas:", cleanupError);
+        }
+      }
 
       const errorMessage =
         error &&
@@ -717,8 +681,8 @@ export default function AdminPage() {
     setCategory(product.category);
     setStatus(product.status);
     setStockQuantity(String(getProductStock(product)));
-    setCurrentImage(product.image_url);
-    setImage(null);
+    setCurrentImages(getProductImages(product));
+    setImages([]);
     setMessage("Editando producto.");
 
     window.scrollTo({
@@ -734,12 +698,12 @@ export default function AdminPage() {
     setCategory("Otros");
     setStatus("En stock");
     setStockQuantity("1");
-    setCurrentImage("");
-    setImage(null);
+    setCurrentImages([]);
+    setImages([]);
 
-    const fileInput = document.getElementById(
-      "product-image"
-    ) as HTMLInputElement | null;
+    const fileInput = document.getElementById("product-images") as
+      | HTMLInputElement
+      | null;
 
     if (fileInput) {
       fileInput.value = "";
@@ -797,7 +761,9 @@ export default function AdminPage() {
       return;
     }
 
-    await removeStorageImage(product.image_url);
+    for (const imageUrl of new Set(getProductImages(product))) {
+      await removeStorageImage(imageUrl);
+    }
 
     setMessage("Producto eliminado definitivamente.");
     await loadData();
@@ -909,41 +875,71 @@ export default function AdminPage() {
 
       <section style={styles.adminHeader}>
         <p style={styles.label}>ADMINISTRACIÓN</p>
-        <h1 style={styles.title}>Panel de productos</h1>
+        <h1 style={styles.title}>Panel de administración</h1>
         <p style={styles.description}>
-          Agrega, edita y controla los productos de Jova Store.
+          Gestiona productos, pedidos y pagos desde un solo lugar.
         </p>
       </section>
 
+      <nav className="admin-section-nav" aria-label="Secciones de administración">
+        <a href="#product-form">Subir productos</a>
+        <a
+          href="#admin-orders"
+          onClick={() => setOrderFilter("all")}
+        >
+          Pedidos
+        </a>
+        <a
+          href="#admin-orders"
+          onClick={() => setOrderFilter("pending")}
+        >
+          Verificar pagos <span>{pendingOrders.length}</span>
+        </a>
+      </nav>
+
       <section className="admin-content">
         <div>
-          <form style={styles.formCard} onSubmit={saveProduct}>
+          <form
+            id="product-form"
+            style={styles.formCard}
+            onSubmit={saveProduct}
+          >
             <h2 style={styles.subtitle}>
               {editingId ? "Editar producto" : "Agregar un Funko"}
             </h2>
 
-            {editingId && currentImage && (
-              <img
-                src={currentImage}
-                alt="Fotografía actual"
-                style={styles.previewImage}
-              />
+            {currentImages.length > 0 && (
+              <div style={styles.imagePreviews}>
+                {currentImages.map((imageUrl, index) => (
+                  <img
+                    key={imageUrl}
+                    src={imageUrl}
+                    alt={`Fotografía ${index + 1} actual`}
+                    style={styles.previewImage}
+                  />
+                ))}
+              </div>
             )}
 
             <label style={styles.field}>
-              {editingId
-                ? "Cambiar fotografía (opcional)"
-                : "Fotografía"}
+              {editingId ? "Agregar fotografías (opcional)" : "Fotografías"}
 
               <input
-                id="product-image"
+                id="product-images"
                 style={styles.input}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
+                multiple
                 onChange={(event) =>
-                  setImage(event.target.files?.[0] ?? null)
+                  setImages(Array.from(event.target.files ?? []))
                 }
               />
+              {images.length > 0 && (
+                <small>
+                  {images.length} fotografía{images.length === 1 ? "" : "s"}{" "}
+                  seleccionada{images.length === 1 ? "" : "s"} para agregar.
+                </small>
+              )}
             </label>
 
             <label style={styles.field}>
@@ -1157,10 +1153,33 @@ export default function AdminPage() {
           )}
         </section>
 
-        <section className="admin-orders-section">
-          <h2 style={styles.subtitle}>
-            Compras realizadas ({orders.length})
-          </h2>
+        <section className="admin-orders-section" id="admin-orders">
+          <div className="admin-orders-heading">
+            <h2 style={styles.subtitle}>
+              {orderFilter === "pending" ? "Verificar pagos" : "Pedidos"} (
+              {visibleOrders.length})
+            </h2>
+            <div
+              className="admin-order-filters"
+              role="group"
+              aria-label="Filtrar pedidos"
+            >
+              <button
+                type="button"
+                aria-pressed={orderFilter === "all"}
+                onClick={() => setOrderFilter("all")}
+              >
+                Todos los pedidos
+              </button>
+              <button
+                type="button"
+                aria-pressed={orderFilter === "pending"}
+                onClick={() => setOrderFilter("pending")}
+              >
+                Pagos por verificar ({pendingOrders.length})
+              </button>
+            </div>
+          </div>
           <div style={styles.notificationSettings}>
             <button
               style={styles.notificationButton}
@@ -1184,11 +1203,15 @@ export default function AdminPage() {
             </small>
           </div>
 
-          {orders.length === 0 ? (
-            <p style={styles.empty}>Todavía no hay compras.</p>
+          {visibleOrders.length === 0 ? (
+            <p style={styles.empty}>
+              {orderFilter === "pending"
+                ? "No hay pagos por verificar."
+                : "Todavía no hay pedidos."}
+            </p>
           ) : (
             <div className="admin-orders-list">
-              {orders.map((order) => (
+              {visibleOrders.map((order) => (
                 <article className="admin-order-card" key={order.id}>
                   <header className="admin-order-header">
                     <div>
@@ -1294,6 +1317,11 @@ export default function AdminPage() {
 
                     <div className="admin-order-review">
                       {order.status === "pendiente" && (
+                        <h4 className="admin-order-review-title">
+                          Verificación del pago
+                        </h4>
+                      )}
+                      {order.status === "pendiente" && (
                         <p className="admin-order-warning">
                           Verifica el depósito en tu banco antes de aprobar. La
                           foto del comprobante no confirma el pago.
@@ -1368,48 +1396,57 @@ export default function AdminPage() {
                       }}
                     >
                       <h4>Seguimiento del envío</h4>
-                      <div className="admin-shipping-fields">
-                        <label>
-                          Estado
-                          <select
-                            name="shipping_status"
-                            defaultValue={order.shipping_status}
-                            disabled={shippingOrderId !== null}
-                          >
-                            {SHIPPING_STATUSES.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          Número de guía
-                          <input
-                            name="tracking_number"
-                            type="text"
-                            maxLength={100}
-                            defaultValue={order.tracking_number ?? ""}
-                            placeholder="Ej. 1234567890"
-                            disabled={shippingOrderId !== null}
-                          />
-                        </label>
-                        <label>
-                          Enlace de rastreo
-                          <input
-                            name="tracking_url"
-                            type="url"
-                            maxLength={2048}
-                            defaultValue={order.tracking_url ?? ""}
-                            placeholder="https://..."
-                            disabled={shippingOrderId !== null}
-                          />
-                        </label>
+                      <div className="admin-shipping-sections">
+                        <section className="admin-shipping-section">
+                          <h5>Estado del envío</h5>
+                          <label>
+                            Estado
+                            <select
+                              name="shipping_status"
+                              defaultValue={order.shipping_status}
+                              disabled={shippingOrderId !== null}
+                            >
+                              {SHIPPING_STATUSES.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </section>
+
+                        <section className="admin-shipping-section">
+                          <h5>Datos de rastreo</h5>
+                          <div className="admin-shipping-fields">
+                            <label>
+                              Número de guía (opcional)
+                              <input
+                                name="tracking_number"
+                                type="text"
+                                maxLength={100}
+                                defaultValue={order.tracking_number ?? ""}
+                                placeholder="Ej. 1234567890"
+                                disabled={shippingOrderId !== null}
+                              />
+                            </label>
+                            <label>
+                              Enlace HTTPS de rastreo
+                              <input
+                                name="tracking_url"
+                                type="url"
+                                maxLength={2048}
+                                defaultValue={order.tracking_url ?? ""}
+                                placeholder="https://..."
+                                disabled={shippingOrderId !== null}
+                              />
+                            </label>
+                          </div>
+                        </section>
                       </div>
                       <p className="admin-shipping-help">
                         Para marcarlo como recogido, en tránsito o entregado,
-                        ingresa la guía y el enlace HTTPS. El número será
-                        clicable en el correo del cliente.
+                        ingresa el enlace HTTPS de rastreo. El cliente podrá
+                        abrirlo desde el historial de pedidos.
                       </p>
                       <button
                         className="admin-shipping-button"
@@ -1422,7 +1459,7 @@ export default function AdminPage() {
                       >
                         {shippingOrderId === order.id
                           ? "Guardando..."
-                          : "Guardar y notificar al cliente"}
+                          : "Guardar seguimiento"}
                       </button>
                       {shippingUpdateMessage?.orderId === order.id && (
                         <p style={styles.message} role="status">
@@ -1614,12 +1651,16 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 800,
   },
   previewImage: {
-    width: "100%",
-    height: "190px",
-    marginBottom: "17px",
+    width: "110px",
+    height: "110px",
     objectFit: "contain",
     background: "#f3f1ed",
     borderRadius: "10px",
+  },
+  imagePreviews: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "8px",
   },
   message: {
     marginTop: "15px",

@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "../utils/supabase/client";
 import {
   getProductAvailability,
   getProductStock,
 } from "../utils/inventory";
 import {
+  FREE_SHIPPING_THRESHOLD,
   formatShippingCost,
   getServientregaShippingCost,
 } from "../utils/shipping";
+import { normalizeText } from "../utils/text";
+
 const WHATSAPP = "593990343496";
 
 type Product = {
@@ -23,6 +26,28 @@ type Product = {
 };
 
 type CartItem = Product & { quantity: number };
+
+type SortOption = "recent" | "price-asc" | "price-desc" | "name";
+
+function syncCart(cart: CartItem[], products: Product[]) {
+  return cart.flatMap((item) => {
+    const product = products.find((candidate) => candidate.id === item.id);
+    if (!product || getProductAvailability(product) !== "En stock") return [];
+
+    return [
+      {
+        ...product,
+        quantity: Math.min(item.quantity, getProductStock(product)),
+      },
+    ];
+  });
+}
+
+function cartSignature(cart: CartItem[]) {
+  return cart
+    .map((item) => `${item.id}:${item.quantity}:${Number(item.price)}`)
+    .join("|");
+}
 
 function whatsappLink(product?: Product) {
   const message = product
@@ -126,11 +151,15 @@ export default function Home() {
   const [categories, setCategories] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
+  const [sort, setSort] = useState<SortOption>("recent");
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartNotice, setCartNotice] = useState("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const cartCloseRef = useRef<HTMLButtonElement>(null);
   const [accountUser, setAccountUser] = useState<{
     email: string;
     name: string;
@@ -151,12 +180,29 @@ export default function Home() {
         console.error(productsResult.error);
         setErrorMessage("No se pudieron cargar los productos.");
       } else {
-        setProducts(productsResult.data ?? []);
+        const loadedProducts = (productsResult.data ?? []) as Product[];
+        setProducts(loadedProducts);
+
+        // Saved carts can hold outdated prices or units that were already sold.
+        try {
+          const savedCart = JSON.parse(
+            window.localStorage.getItem("jova-cart") ?? "[]"
+          ) as CartItem[];
+          const updatedCart = syncCart(savedCart, loadedProducts);
+          if (cartSignature(savedCart) !== cartSignature(updatedCart)) {
+            setCartNotice(
+              "Actualizamos tu carrito con los precios y unidades disponibles."
+            );
+          }
+          setCart(updatedCart);
+        } catch (error) {
+          console.error("No se pudo actualizar el carrito guardado.", error);
+        }
       }
 
       if (categoriesResult.error) {
+        // The catalog is still usable without its category filters.
         console.error(categoriesResult.error);
-        setErrorMessage("No se pudieron cargar las categorías.");
       } else {
         setCategories(
           categoriesResult.data?.map((category) => category.name) ?? []
@@ -219,6 +265,47 @@ export default function Home() {
     window.localStorage.setItem("jova-cart", JSON.stringify(cart));
   }, [cart]);
 
+  useEffect(() => {
+    if (!cartOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCartOpen(false);
+    };
+
+    document.body.style.overflow = "hidden";
+    cartCloseRef.current?.focus();
+    window.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+      previousFocus?.focus();
+    };
+  }, [cartOpen]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountMenuOpen(false);
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    window.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [accountMenuOpen]);
+
   function addToCart(product: Product) {
     if (getProductAvailability(product) === "Bajo pedido") return;
 
@@ -263,6 +350,10 @@ export default function Home() {
     );
   }
 
+  function removeFromCart(productId: string) {
+    setCart((current) => current.filter((item) => item.id !== productId));
+  }
+
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const cartSubtotal = cart.reduce(
     (total, item) => total + Number(item.price) * item.quantity,
@@ -270,15 +361,15 @@ export default function Home() {
   );
   const cartShippingCost = getServientregaShippingCost(cartSubtotal);
   const cartTotal = cartSubtotal + cartShippingCost;
+  const missingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - cartSubtotal);
 
   const visible = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = normalizeText(search);
 
-    return products.filter((product) => {
-      const matchesSearch =
+    const matches = products.filter((product) => {
+      const matchesSearch = normalizeText(
         `${product.name} ${product.category}`
-          .toLowerCase()
-          .includes(query);
+      ).includes(query);
 
       const matchesFilter =
         filter === "Todos" ||
@@ -287,7 +378,17 @@ export default function Home() {
 
       return matchesSearch && matchesFilter;
     });
-  }, [products, search, filter]);
+
+    if (sort === "price-asc") {
+      matches.sort((a, b) => Number(a.price) - Number(b.price));
+    } else if (sort === "price-desc") {
+      matches.sort((a, b) => Number(b.price) - Number(a.price));
+    } else if (sort === "name") {
+      matches.sort((a, b) => a.name.localeCompare(b.name, "es"));
+    }
+
+    return matches;
+  }, [products, search, filter, sort]);
 
   return (
     <main>
@@ -376,7 +477,7 @@ export default function Home() {
         <nav className="topbar-actions" aria-label="Navegación principal">
           <a href="#catalogo">Catálogo</a>
           <a href="#como-comprar">Cómo comprar</a>
-          <div className="account-menu">
+          <div className="account-menu" ref={accountMenuRef}>
             <button
               className="account-trigger"
               type="button"
@@ -532,13 +633,37 @@ export default function Home() {
             <p className="eyebrow">NUESTRO CATÁLOGO</p>
             <h2>Elige tu favorito</h2>
           </div>
+
+          <div className="catalog-tools">
+            <span role="status">
+              {!loading && !errorMessage
+                ? `${visible.length} ${
+                    visible.length === 1 ? "producto" : "productos"
+                  }`
+                : ""}
+            </span>
+            <label>
+              Ordenar por
+              <select
+                value={sort}
+                onChange={(event) => setSort(event.target.value as SortOption)}
+              >
+                <option value="recent">Más recientes</option>
+                <option value="price-asc">Menor precio</option>
+                <option value="price-desc">Mayor precio</option>
+                <option value="name">Nombre (A-Z)</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         <div className="filters" aria-label="Filtros del catálogo">
           {filterOptions.map((category) => (
             <button
               key={category}
+              type="button"
               className={filter === category ? "active" : ""}
+              aria-pressed={filter === category}
               onClick={() => setFilter(category)}
             >
               {category}
@@ -547,8 +672,21 @@ export default function Home() {
         </div>
 
         {loading && (
-          <div className="empty">
-            <strong>Cargando productos...</strong>
+          <div className="product-grid" role="status" aria-label="Cargando productos">
+            {Array.from({ length: 8 }, (_, index) => (
+              <div
+                className="product-card product-skeleton"
+                key={index}
+                aria-hidden="true"
+              >
+                <div className="product-image" />
+                <div className="product-info">
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -582,6 +720,8 @@ export default function Home() {
                     <img
                       src={product.image_url}
                       alt={`Foto de ${product.name}`}
+                      loading="lazy"
+                      decoding="async"
                     />
 
                     <span
@@ -597,7 +737,7 @@ export default function Home() {
                     </span>
                     {stock > 0 && (
                       <span className="stock-count">
-                        {stock} disponibles
+                        {stock} {stock === 1 ? "disponible" : "disponibles"}
                       </span>
                     )}
                   </a>
@@ -652,6 +792,19 @@ export default function Home() {
                 Escríbenos; podemos conseguirlo bajo pedido.
               </span>
 
+              {(search || filter !== "Todos") && (
+                <button
+                  type="button"
+                  className="clear-filters"
+                  onClick={() => {
+                    setSearch("");
+                    setFilter("Todos");
+                  }}
+                >
+                  Ver todos los productos
+                </button>
+              )}
+
               <a
                 href={whatsappLink()}
                 target="_blank"
@@ -693,9 +846,9 @@ export default function Home() {
             <span className="step-icon">
               <WhatsAppIcon />
             </span>
-            <h3>Escríbenos</h3>
+            <h3>Haz tu pedido</h3>
             <p>
-              Presiona “Pedir” y confirma la disponibilidad por WhatsApp.
+              Agrégalo al carrito y envía tu pedido en la tienda o por WhatsApp.
             </p>
           </article>
 
@@ -813,7 +966,12 @@ export default function Home() {
             aria-label="Cerrar carrito"
             onClick={() => setCartOpen(false)}
           />
-          <aside className="cart-drawer" aria-label="Carrito de compras">
+          <aside
+            className="cart-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Carrito de compras"
+          >
             <div className="cart-header">
               <div>
                 <p className="eyebrow">TU PEDIDO</p>
@@ -822,12 +980,34 @@ export default function Home() {
               <button
                 type="button"
                 className="cart-close"
+                ref={cartCloseRef}
                 onClick={() => setCartOpen(false)}
                 aria-label="Cerrar carrito"
               >
                 ×
               </button>
             </div>
+
+            {cart.length > 0 && (
+              <div className="cart-shipping-progress">
+                <span>
+                  {missingForFreeShipping > 0
+                    ? `Te faltan $${missingForFreeShipping.toFixed(2)} para el envío gratis`
+                    : "¡Tu envío es gratis!"}
+                </span>
+                <progress
+                  max={FREE_SHIPPING_THRESHOLD}
+                  value={Math.min(cartSubtotal, FREE_SHIPPING_THRESHOLD)}
+                  aria-label="Progreso hacia el envío gratis"
+                />
+              </div>
+            )}
+
+            {cartNotice && (
+              <p className="cart-notice" role="status">
+                {cartNotice}
+              </p>
+            )}
 
             <div className="cart-items">
               {cart.length === 0 ? (
@@ -854,9 +1034,18 @@ export default function Home() {
                         <button
                           type="button"
                           onClick={() => changeQuantity(item.id, 1)}
+                          disabled={item.quantity >= getProductStock(item)}
                           aria-label={`Agregar uno de ${item.name}`}
                         >
                           +
+                        </button>
+                        <button
+                          type="button"
+                          className="cart-remove"
+                          onClick={() => removeFromCart(item.id)}
+                          aria-label={`Eliminar ${item.name} del carrito`}
+                        >
+                          Eliminar
                         </button>
                       </div>
                     </div>

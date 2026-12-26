@@ -7,6 +7,7 @@ import {
   getProductAvailability,
   getProductStock,
 } from "../../../utils/inventory";
+import { getProductImages } from "../../../utils/product-images";
 
 const WHATSAPP = "593990343496";
 
@@ -17,6 +18,7 @@ type Product = {
   category: string;
   status: string;
   image_url: string;
+  image_urls?: string[] | null;
   visible: boolean;
   stock_quantity?: number;
 };
@@ -32,6 +34,9 @@ export default function ProductPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [cartMessage, setCartMessage] = useState("");
+  const [selectedImage, setSelectedImage] = useState("");
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  const [shareMessage, setShareMessage] = useState("");
 
   const productId = Array.isArray(params.id)
     ? params.id[0]
@@ -61,6 +66,36 @@ export default function ProductPage() {
 
     loadProduct();
   }, [productId, supabase]);
+
+  useEffect(() => {
+    if (!product) return;
+
+    const { id, category, name } = product;
+    let active = true;
+    document.title = `${name} | Jova Store`;
+
+    async function loadRelatedProducts() {
+      const { data, error } = await supabase
+        .from("products")
+        .select("*")
+        .eq("visible", true)
+        .eq("category", category)
+        .neq("id", id)
+        .order("created_at", { ascending: false })
+        .limit(4);
+
+      if (error) {
+        console.error("No se pudieron cargar productos relacionados.", error);
+      } else if (active) {
+        setRelatedProducts(data ?? []);
+      }
+    }
+
+    void loadRelatedProducts();
+    return () => {
+      active = false;
+    };
+  }, [product, supabase]);
 
   function whatsappLink() {
     if (!product) {
@@ -123,18 +158,24 @@ Disponibilidad: ${getProductAvailability(product)}`;
   async function shareProduct() {
     const url = window.location.href;
 
-    if (navigator.share) {
-      await navigator.share({
-        title: product?.name ?? "Jova Store",
-        text: `Mira este producto de Jova Store: ${product?.name}`,
-        url,
-      });
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: product?.name ?? "Jova Store",
+          text: `Mira este producto de Jova Store: ${product?.name}`,
+          url,
+        });
+        return;
+      }
 
-      return;
+      await navigator.clipboard.writeText(url);
+      setShareMessage("Enlace copiado.");
+    } catch (error) {
+      // Closing the share sheet is not a failure.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      console.error("No se pudo compartir el producto.", error);
+      setShareMessage("No se pudo compartir. Copia el enlace del navegador.");
     }
-
-    await navigator.clipboard.writeText(url);
-    window.alert("Enlace copiado.");
   }
 
   if (loading) {
@@ -166,6 +207,11 @@ Disponibilidad: ${getProductAvailability(product)}`;
     );
   }
 
+  const productImages = getProductImages(product);
+  const activeImage = productImages.includes(selectedImage)
+    ? selectedImage
+    : productImages[0];
+
   return (
     <main className="product-page">
       <header className="product-header">
@@ -188,23 +234,45 @@ Disponibilidad: ${getProductAvailability(product)}`;
       </header>
 
       <section className="product-detail">
-        <div className="detail-image">
-          <img
-            src={product.image_url}
-            alt={product.name}
-          />
+        <div className="detail-gallery">
+          <div className="detail-image">
+            <img
+              src={activeImage}
+              alt={product.name}
+            />
 
-          <span
-            className={`detail-badge ${
-              getProductAvailability(product) === "En stock"
-                ? "stock"
-                : getProductAvailability(product) === "Bajo pedido"
-                  ? "order"
-                  : "sold-out"
-            }`}
-          >
-            {getProductAvailability(product)}
-          </span>
+            <span
+              className={`detail-badge ${
+                getProductAvailability(product) === "En stock"
+                  ? "stock"
+                  : getProductAvailability(product) === "Bajo pedido"
+                    ? "order"
+                    : "sold-out"
+              }`}
+            >
+              {getProductAvailability(product)}
+            </span>
+          </div>
+          {productImages.length > 1 && (
+            <div
+              className="detail-thumbnails"
+              role="group"
+              aria-label="Fotos del producto"
+            >
+              {productImages.map((imageUrl, index) => (
+                <button
+                  key={imageUrl}
+                  type="button"
+                  className={activeImage === imageUrl ? "selected" : ""}
+                  onClick={() => setSelectedImage(imageUrl)}
+                  aria-label={`Ver fotografía ${index + 1}`}
+                  aria-pressed={activeImage === imageUrl}
+                >
+                  <img src={imageUrl} alt="" loading="lazy" decoding="async" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="detail-information">
@@ -218,7 +286,9 @@ Disponibilidad: ${getProductAvailability(product)}`;
           <p className="detail-availability">
             <span className={getStock() > 0 ? "available-dot" : "unavailable-dot"} />
             {getStock() > 0
-              ? `En stock · ${getStock()} disponibles`
+              ? `En stock · ${getStock()} ${
+                  getStock() === 1 ? "disponible" : "disponibles"
+                }`
               : getProductAvailability(product) === "Bajo pedido"
                 ? "Disponible bajo pedido"
                 : "Agotado"}
@@ -292,8 +362,61 @@ Disponibilidad: ${getProductAvailability(product)}`;
           >
             Compartir producto
           </button>
+          {shareMessage && (
+            <p className="cart-message" role="status">{shareMessage}</p>
+          )}
         </div>
       </section>
+
+      {relatedProducts.length > 0 && (
+        <section className="related-products" aria-labelledby="related-title">
+          <h2 id="related-title">También te puede gustar</h2>
+          <div className="product-grid">
+            {relatedProducts.map((related) => {
+              const availability = getProductAvailability(related);
+
+              return (
+                <article className="product-card" key={related.id}>
+                  <a
+                    className="product-image"
+                    href={`/producto/${encodeURIComponent(related.id)}`}
+                    aria-label={`Ver detalles de ${related.name}`}
+                  >
+                    <img
+                      src={related.image_url}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <span
+                      className={`badge ${
+                        availability === "En stock"
+                          ? "stock"
+                          : availability === "Bajo pedido"
+                            ? "order"
+                            : "sold-out"
+                      }`}
+                    >
+                      {availability}
+                    </span>
+                  </a>
+                  <div className="product-info">
+                    <p>{related.category}</p>
+                    <h3>
+                      <a href={`/producto/${encodeURIComponent(related.id)}`}>
+                        {related.name}
+                      </a>
+                    </h3>
+                    <div className="price-row">
+                      <strong>${Number(related.price).toFixed(2)}</strong>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <style>{`
         .product-page {
@@ -352,6 +475,23 @@ Disponibilidad: ${getProductAvailability(product)}`;
           align-items: start;
         }
 
+        .related-products {
+          width: min(1280px, calc(100% - 48px));
+          margin: 0 auto;
+          padding: 44px 0 80px;
+          border-top: 1px solid var(--line);
+        }
+
+        .related-products h2 {
+          margin-bottom: 26px;
+          font-size: clamp(26px, 3vw, 36px);
+        }
+
+        .detail-gallery {
+          display: grid;
+          gap: 12px;
+        }
+
         .detail-image {
           position: relative;
           display: grid;
@@ -366,6 +506,32 @@ Disponibilidad: ${getProductAvailability(product)}`;
         .detail-image img {
           width: 100%;
           height: min(68vh, 640px);
+          object-fit: contain;
+        }
+
+        .detail-thumbnails {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        .detail-thumbnails button {
+          width: 76px;
+          height: 76px;
+          padding: 5px;
+          border: 1px solid var(--line);
+          border-radius: 8px;
+          background: white;
+          cursor: pointer;
+        }
+
+        .detail-thumbnails button.selected {
+          border: 2px solid var(--purple);
+        }
+
+        .detail-thumbnails img {
+          width: 100%;
+          height: 100%;
           object-fit: contain;
         }
 
@@ -587,6 +753,11 @@ Disponibilidad: ${getProductAvailability(product)}`;
             margin: 24px auto 45px;
             grid-template-columns: 1fr;
             gap: 22px;
+          }
+
+          .related-products {
+            width: calc(100% - 32px);
+            padding-bottom: 50px;
           }
 
           .detail-image {
