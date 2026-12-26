@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { CheckoutSection } from "../../components/checkout-section";
 import { SiteHeader } from "../../components/site-header";
 import { notifyCartChange } from "../../utils/cart";
+import { applyPromotions, loadPromotions } from "../../utils/promotions";
 import { PaymentInstructions } from "../../components/payment-instructions";
 import { createClient } from "../../utils/supabase/client";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
@@ -284,6 +285,30 @@ export default function AccountPage() {
 
     void loadUser();
   }, [loadUser]);
+
+  useEffect(() => {
+    async function updateCartPrices() {
+      const [{ data, error }, promotions] = await Promise.all([
+        supabase.from("products").select("id,category,price").eq("visible", true),
+        loadPromotions(supabase),
+      ]);
+      if (error) {
+        console.error("No se pudieron actualizar los precios.", error);
+        return;
+      }
+
+      // A discount may have started or ended since the cart was saved.
+      const currentProducts = applyPromotions(data ?? [], promotions);
+      setCart((current) =>
+        current.map((item) => {
+          const product = currentProducts.find(({ id }) => id === item.id);
+          return product ? { ...item, price: product.price } : item;
+        })
+      );
+    }
+
+    void updateCartPrices();
+  }, [supabase]);
 
   useEffect(() => {
     const {

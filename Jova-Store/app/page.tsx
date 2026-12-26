@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { type CarouselSlide, HomeCarousel } from "../components/home-carousel";
 import { HeaderSearch } from "../components/header-search";
 import { ProductCard } from "../components/product-card";
 import { createClient } from "../utils/supabase/client";
@@ -13,6 +14,15 @@ import {
   formatShippingCost,
   getServientregaShippingCost,
 } from "../utils/shipping";
+import { type Banner, loadBanners, OFFERS_FILTER } from "../utils/banners";
+import {
+  applyPromotions,
+  type Discount,
+  isPromotionExpired,
+  loadPromotions,
+  type Promotion,
+  promotionIncludes,
+} from "../utils/promotions";
 import { productInquiryLink } from "../utils/product-inquiry";
 import { normalizeText } from "../utils/text";
 
@@ -26,7 +36,7 @@ type Product = {
   status: string;
   image_url: string;
   stock_quantity?: number;
-};
+} & Discount;
 
 type CartItem = Product & { quantity: number };
 
@@ -44,6 +54,53 @@ function syncCart(cart: CartItem[], products: Product[]) {
       },
     ];
   });
+}
+
+function getCarouselSlides(
+  banners: Banner[],
+  promotions: Promotion[],
+  products: Product[]
+): CarouselSlide[] {
+  const promotionSlides = promotions.flatMap((promotion) => {
+    const included = products.filter((product) =>
+      promotionIncludes(promotion, product)
+    );
+    if (
+      !promotion.show_in_carousel ||
+      isPromotionExpired(promotion) ||
+      included.length === 0
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        id: promotion.id,
+        title: promotion.title,
+        subtitle: promotion.category
+          ? `En todos los productos de ${promotion.category}.`
+          : promotion.product_ids
+            ? "En productos seleccionados."
+            : "En toda la tienda.",
+        images: included.slice(0, 3).map((product) => product.image_url),
+        percent: promotion.percent,
+        buttonLabel: promotion.button_label ?? "Ver las ofertas",
+        target: promotion.target,
+      },
+    ];
+  });
+
+  return [
+    ...banners.map((banner) => ({
+      id: banner.id,
+      title: banner.title,
+      subtitle: banner.subtitle,
+      images: [banner.image_url],
+      buttonLabel: banner.button_label ?? "Ver más",
+      target: banner.target,
+    })),
+    ...promotionSlides,
+  ];
 }
 
 function scrollToCatalog() {
@@ -144,6 +201,7 @@ export default function Home() {
   const [supabase] = useState(() => createClient());
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
+  const [slides, setSlides] = useState<CarouselSlide[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
   const [sort, setSort] = useState<SortOption>("recent");
@@ -162,21 +220,28 @@ export default function Home() {
 
   useEffect(() => {
     async function loadProducts() {
-      const [productsResult, categoriesResult] = await Promise.all([
+      const [productsResult, categoriesResult, promotions, banners] =
+        await Promise.all([
         supabase
           .from("products")
           .select("*")
           .eq("visible", true)
           .order("created_at", { ascending: false }),
         supabase.from("categories").select("name").order("name"),
+        loadPromotions(supabase),
+        loadBanners(supabase),
       ]);
 
       if (productsResult.error) {
         console.error(productsResult.error);
         setErrorMessage("No se pudieron cargar los productos.");
       } else {
-        const loadedProducts = (productsResult.data ?? []) as Product[];
+        const loadedProducts: Product[] = applyPromotions(
+          (productsResult.data ?? []) as Product[],
+          promotions
+        );
         setProducts(loadedProducts);
+        setSlides(getCarouselSlides(banners, promotions, loadedProducts));
 
         // Saved carts can hold outdated prices or units that were already sold.
         try {
@@ -234,7 +299,15 @@ export default function Home() {
   }, [supabase]);
 
   const filterOptions = Array.from(
-    new Set(["Todos", "En stock", "Bajo pedido", ...categories])
+    new Set([
+      "Todos",
+      ...(products.some((product) => product.discount_percent)
+        ? [OFFERS_FILTER]
+        : []),
+      "En stock",
+      "Bajo pedido",
+      ...categories,
+    ])
   );
 
   useEffect(() => {
@@ -387,6 +460,7 @@ export default function Home() {
 
       const matchesFilter =
         filter === "Todos" ||
+        (filter === OFFERS_FILTER && Boolean(product.discount_percent)) ||
         getProductAvailability(product) === filter ||
         product.category === filter;
 
@@ -578,6 +652,15 @@ export default function Home() {
           </button>
         ))}
       </nav>
+
+      <HomeCarousel
+        slides={slides}
+        onSelectFilter={(selectedFilter) => {
+          setSearch("");
+          setFilter(selectedFilter);
+          scrollToCatalog();
+        }}
+      />
 
       <section className="hero" id="inicio">
         <div className="hero-copy">
@@ -980,7 +1063,12 @@ export default function Home() {
                     <img src={item.image_url} alt={item.name} />
                     <div className="cart-item-info">
                       <strong>{item.name}</strong>
-                      <span>${Number(item.price).toFixed(2)}</span>
+                      <span>
+                        ${Number(item.price).toFixed(2)}
+                        {item.original_price && (
+                          <del>${item.original_price.toFixed(2)}</del>
+                        )}
+                      </span>
                       <div className="quantity">
                         <button
                           type="button"

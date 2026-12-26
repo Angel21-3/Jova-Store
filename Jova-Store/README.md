@@ -100,6 +100,14 @@ Supabase and shown to signed-in customers at checkout. Never commit account
 numbers or identity documents: this repository is public. The same migration
 lets administrators delete categories.
 
+### Descuentos y carrusel
+
+En Administración, "Descuentos" baja el precio de una categoría, de productos
+elegidos o de toda la tienda, y "Carrusel" publica fotos en el inicio. Si un
+producto tiene varios descuentos, se aplica el mayor. Requiere la migración
+`20261227010000_add_promotions_and_banners.sql`; el pedido se cobra con
+`product_sale_price`, que debe coincidir con `utils/promotions.ts`.
+
 ### Seguimiento del envío
 
 After an order is approved, Administration can set its shipping status to

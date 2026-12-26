@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { BannersAdmin } from "../../components/banners-admin";
+import { PromotionsAdmin } from "../../components/promotions-admin";
 import { PaymentAccountsAdmin } from "../../components/payment-accounts-admin";
 import { createClient } from "../../utils/supabase/client";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
@@ -50,6 +52,14 @@ const ADMIN_SECTIONS = {
   categorias: {
     label: "Categorías",
     description: "Organiza el catálogo por franquicia o tipo de producto.",
+  },
+  descuentos: {
+    label: "Descuentos",
+    description: "Baja el precio de una categoría, de algunos productos o de toda la tienda.",
+  },
+  carrusel: {
+    label: "Carrusel",
+    description: "Fotos de preventas y novedades que salen arriba en el inicio.",
   },
   cuentas: {
     label: "Cuentas bancarias",
@@ -1262,6 +1272,23 @@ export default function AdminPage() {
               })}
             </ul>
           </form>
+          )}
+
+          {section === "descuentos" && (
+            <PromotionsAdmin
+              supabase={supabase}
+              products={products}
+              categories={categories}
+            />
+          )}
+
+          {section === "carrusel" && (
+            <BannersAdmin
+              supabase={supabase}
+              products={products}
+              categories={categories}
+              uploadImage={uploadImage}
+            />
           )}
 
           {section === "cuentas" && (

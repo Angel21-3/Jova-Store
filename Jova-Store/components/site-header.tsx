@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getCartCount, subscribeToCart } from "../utils/cart";
+import { applyPromotions, loadPromotions } from "../utils/promotions";
 import { HeaderSearch } from "./header-search";
 
 type SearchProduct = {
@@ -27,15 +28,18 @@ export function SiteHeader({ supabase }: { supabase: SupabaseClient }) {
     let active = true;
 
     async function loadProducts() {
-      const { data, error } = await supabase
-        .from("products")
-        .select("id,name,category,price,image_url")
-        .eq("visible", true)
-        .order("created_at", { ascending: false });
+      const [{ data, error }, promotions] = await Promise.all([
+        supabase
+          .from("products")
+          .select("id,name,category,price,image_url")
+          .eq("visible", true)
+          .order("created_at", { ascending: false }),
+        loadPromotions(supabase),
+      ]);
 
       // Without suggestions, the search still opens the results on the home page.
       if (error) console.error("No se pudieron cargar las sugerencias.", error);
-      else if (active) setProducts(data ?? []);
+      else if (active) setProducts(applyPromotions(data ?? [], promotions));
     }
 
     void loadProducts();

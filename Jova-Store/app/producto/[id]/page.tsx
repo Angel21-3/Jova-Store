@@ -11,6 +11,11 @@ import { ProductCard } from "../../../components/product-card";
 import { SiteHeader } from "../../../components/site-header";
 import { notifyCartChange } from "../../../utils/cart";
 import { productInquiryLink } from "../../../utils/product-inquiry";
+import {
+  applyPromotions,
+  type Discount,
+  loadPromotions,
+} from "../../../utils/promotions";
 import { getProductImages } from "../../../utils/product-images";
 
 type Product = {
@@ -23,7 +28,7 @@ type Product = {
   image_urls?: string[] | null;
   visible: boolean;
   stock_quantity?: number;
-};
+} & Discount;
 
 type CartItem = Product & { quantity: number };
 
@@ -50,17 +55,20 @@ export default function ProductPage() {
         return;
       }
 
-      const { data, error } = await supabase
-        .from("products")
-        .select("*")
-        .eq("id", productId)
-        .eq("visible", true)
-        .single();
+      const [{ data, error }, promotions] = await Promise.all([
+        supabase
+          .from("products")
+          .select("*")
+          .eq("id", productId)
+          .eq("visible", true)
+          .single(),
+        loadPromotions(supabase),
+      ]);
 
       if (error || !data) {
         setErrorMessage("Este producto no está disponible.");
       } else {
-        setProduct(data);
+        setProduct(applyPromotions([data as Product], promotions)[0]);
       }
 
       setLoading(false);
@@ -77,19 +85,24 @@ export default function ProductPage() {
     document.title = `${name} | Jova Store`;
 
     async function loadRelatedProducts() {
-      const { data, error } = await supabase
-        .from("products")
-        .select("*")
-        .eq("visible", true)
-        .eq("category", category)
-        .neq("id", id)
-        .order("created_at", { ascending: false })
-        .limit(4);
+      const [{ data, error }, promotions] = await Promise.all([
+        supabase
+          .from("products")
+          .select("*")
+          .eq("visible", true)
+          .eq("category", category)
+          .neq("id", id)
+          .order("created_at", { ascending: false })
+          .limit(4),
+        loadPromotions(supabase),
+      ]);
 
       if (error) {
         console.error("No se pudieron cargar productos relacionados.", error);
       } else if (active) {
-        setRelatedProducts(data ?? []);
+        setRelatedProducts(
+          applyPromotions((data ?? []) as Product[], promotions)
+        );
       }
     }
 
@@ -278,6 +291,14 @@ export default function ProductPage() {
 
           <p className="detail-price">
             ${Number(product.price).toFixed(2)}
+            {product.original_price && (
+              <>
+                <del>${product.original_price.toFixed(2)}</del>
+                <span className="discount-badge">
+                  -{product.discount_percent}%
+                </span>
+              </>
+            )}
           </p>
 
           <p className="detail-description">
@@ -538,6 +559,10 @@ export default function ProductPage() {
         }
 
         .detail-price {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 12px;
           margin: 32px 0 22px;
           color: var(--purple);
           font-size: 36px;
