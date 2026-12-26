@@ -2,8 +2,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { BankAccountCard } from "./bank-account-card";
 import {
-  getBankTheme,
   PAYMENT_ACCOUNT_COLUMNS,
   type PaymentAccount,
 } from "../utils/payment-accounts";
@@ -108,30 +108,20 @@ export function PaymentAccountsAdmin({ supabase }: { supabase: SupabaseClient })
       {accounts.length > 0 && (
         <div className="payment-accounts">
           {accounts.map((account) => (
-            <article
-              className={`payment-account bank-${getBankTheme(account.bank_name)}`}
+            <BankAccountCard
+              account={account}
               key={account.id}
-            >
-              <h4>{account.bank_name}</h4>
-              <dl>
-                <div>
-                  <dt>{account.account_type}</dt>
-                  <dd className="payment-number">{account.account_number}</dd>
+              actions={
+                <div className="admin-account-actions">
+                  <button type="button" onClick={() => openForm(account)}>
+                    Editar
+                  </button>
+                  <button type="button" onClick={() => void deleteAccount(account)}>
+                    Eliminar
+                  </button>
                 </div>
-                <div>
-                  <dt>Titular</dt>
-                  <dd>{account.holder_name}</dd>
-                </div>
-              </dl>
-              <div className="admin-account-actions">
-                <button type="button" onClick={() => openForm(account)}>
-                  Editar
-                </button>
-                <button type="button" onClick={() => void deleteAccount(account)}>
-                  Eliminar
-                </button>
-              </div>
-            </article>
+              }
+            />
           ))}
         </div>
       )}

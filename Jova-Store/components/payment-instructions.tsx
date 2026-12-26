@@ -2,8 +2,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
+import { BankAccountCard } from "./bank-account-card";
 import {
-  getBankTheme,
   PAYMENT_ACCOUNT_COLUMNS,
   type PaymentAccount,
 } from "../utils/payment-accounts";
@@ -24,7 +24,6 @@ export function PaymentInstructions({
 }: PaymentInstructionsProps) {
   const [accounts, setAccounts] = useState<PaymentAccount[]>([]);
   const [loading, setLoading] = useState(true);
-  const [copyMessage, setCopyMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -49,16 +48,6 @@ export function PaymentInstructions({
       active = false;
     };
   }, [supabase]);
-
-  async function copyValue(label: string, value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopyMessage(`${label} copiado.`);
-    } catch (error) {
-      console.error("No se pudo copiar.", error);
-      setCopyMessage("No se pudo copiar. Mantén presionado el dato para copiarlo.");
-    }
-  }
 
   const whatsappUrl = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
     `Hola Jova Store, les envío el comprobante de mi pago${
@@ -107,57 +96,10 @@ export function PaymentInstructions({
       ) : (
         <div className="payment-accounts">
           {accounts.map((account) => (
-            <article
-              className={`payment-account bank-${getBankTheme(account.bank_name)}`}
-              key={account.id}
-            >
-              <h4>{account.bank_name}</h4>
-              <dl>
-                <div>
-                  <dt>{account.account_type}</dt>
-                  <dd className="payment-number">{account.account_number}</dd>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void copyValue("Número de cuenta", account.account_number)
-                    }
-                    aria-label={`Copiar número de cuenta de ${account.bank_name}`}
-                  >
-                    Copiar
-                  </button>
-                </div>
-                <div>
-                  <dt>Titular</dt>
-                  <dd>{account.holder_name}</dd>
-                </div>
-                <div>
-                  <dt>Cédula</dt>
-                  <dd>{account.holder_document}</dd>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void copyValue("Número de cédula", account.holder_document)
-                    }
-                    aria-label={`Copiar cédula del titular de ${account.bank_name}`}
-                  >
-                    Copiar
-                  </button>
-                </div>
-                {account.swift_code && (
-                  <div>
-                    <dt>Código SWIFT</dt>
-                    <dd>{account.swift_code}</dd>
-                  </div>
-                )}
-              </dl>
-            </article>
+            <BankAccountCard account={account} key={account.id} />
           ))}
         </div>
       )}
-
-      <p className="payment-copy-status" role="status">
-        {copyMessage}
-      </p>
 
       {accounts.length > 0 && (
       <div className="payment-contact">
