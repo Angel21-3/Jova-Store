@@ -196,6 +196,11 @@ export function BannersAdmin({
           {editing ? "Cambiar la foto (opcional)" : "Foto"}
           <input type="file" name="photo" accept="image/*" required={!editing} />
         </label>
+        <p className="admin-promo-example">
+          Medida recomendada: <strong>1920 × 768 px</strong>, horizontal, en JPG,
+          PNG o WebP. Pon las figuras a la derecha y deja la izquierda libre: ahí
+          van el título y el botón.
+        </p>
         <label>
           Título
           <input

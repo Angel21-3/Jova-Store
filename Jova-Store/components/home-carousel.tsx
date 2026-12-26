@@ -5,6 +5,8 @@ import { getTargetFilter, getTargetUrl } from "../utils/banners";
 
 export type CarouselSlide = {
   id: string;
+  /** Small line above the title. */
+  eyebrow?: string;
   title: string;
   subtitle: string | null;
   images: string[];
@@ -16,6 +18,9 @@ export type CarouselSlide = {
 
 const SLIDE_DURATION = 6000;
 
+// Wider photos fill the slide; the rest are shown whole beside the text.
+const WIDE_PHOTO_RATIO = 1.8;
+
 type HomeCarouselProps = {
   slides: CarouselSlide[];
   onSelectFilter: (filter: string) => void;
@@ -24,6 +29,7 @@ type HomeCarouselProps = {
 export function HomeCarousel({ slides, onSelectFilter }: HomeCarouselProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
+  const [widePhotoIds, setWidePhotoIds] = useState<string[]>([]);
   const [paused, setPaused] = useState(false);
   const [interacting, setInteracting] = useState(false);
 
@@ -80,7 +86,9 @@ export function HomeCarousel({ slides, onSelectFilter }: HomeCarouselProps) {
 
           return (
             <article
-              className="carousel-slide"
+              className={`carousel-slide ${
+                widePhotoIds.includes(slide.id) ? "carousel-wide" : ""
+              }`}
               key={slide.id}
               aria-roledescription="diapositiva"
               aria-label={`${index + 1} de ${slides.length}`}
@@ -91,6 +99,9 @@ export function HomeCarousel({ slides, onSelectFilter }: HomeCarouselProps) {
                   <p className="carousel-percent">
                     {slide.percent}% <span>de descuento</span>
                   </p>
+                )}
+                {slide.eyebrow && (
+                  <p className="carousel-eyebrow">{slide.eyebrow}</p>
                 )}
                 <h2>{slide.title}</h2>
                 {slide.subtitle && <p>{slide.subtitle}</p>}
@@ -112,7 +123,23 @@ export function HomeCarousel({ slides, onSelectFilter }: HomeCarouselProps) {
                 }`}
               >
                 {slide.images.map((image, imageIndex) => (
-                  <img src={image} alt="" key={imageIndex} decoding="async" />
+                  <img
+                    src={image}
+                    alt=""
+                    key={imageIndex}
+                    decoding="async"
+                    onLoad={(event) => {
+                      const { naturalWidth, naturalHeight } = event.currentTarget;
+                      if (
+                        !slide.percent &&
+                        naturalWidth / naturalHeight >= WIDE_PHOTO_RATIO
+                      ) {
+                        setWidePhotoIds((ids) =>
+                          ids.includes(slide.id) ? ids : [...ids, slide.id]
+                        );
+                      }
+                    }}
+                  />
                 ))}
               </div>
             </article>

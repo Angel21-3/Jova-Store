@@ -667,9 +667,11 @@ export default function AdminPage() {
     await loadData();
   }
 
-  async function compressImage(file: File): Promise<Blob> {
+  async function compressImage(
+    file: File,
+    maximumSize: number
+  ): Promise<Blob> {
     const bitmap = await createImageBitmap(file);
-    const maximumSize = 1200;
 
     const scale = Math.min(
       maximumSize / bitmap.width,
@@ -704,8 +706,8 @@ export default function AdminPage() {
     });
   }
 
-  async function uploadImage(file: File) {
-    const compressedImage = await compressImage(file);
+  async function uploadImage(file: File, maximumSize = 1200) {
+    const compressedImage = await compressImage(file, maximumSize);
 
     const imageName = `${crypto.randomUUID()}.webp`;
 
@@ -1287,7 +1289,7 @@ export default function AdminPage() {
               supabase={supabase}
               products={products}
               categories={categories}
-              uploadImage={uploadImage}
+              uploadImage={(file) => uploadImage(file, 1920)}
             />
           )}
 

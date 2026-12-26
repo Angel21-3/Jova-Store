@@ -93,6 +93,9 @@ function getCarouselSlides(
   return [
     ...banners.map((banner) => ({
       id: banner.id,
+      eyebrow: banner.target.startsWith("categoria:")
+        ? banner.target.slice("categoria:".length)
+        : undefined,
       title: banner.title,
       subtitle: banner.subtitle,
       images: [banner.image_url],
