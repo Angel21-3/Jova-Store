@@ -256,6 +256,10 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
   gap: 38px;
   align-items: start;
 }
+.account-checkout-layout {
+  max-width: 820px;
+  margin: 0 auto;
+}
 .account-sidebar {
   position: sticky;
   top: 24px;

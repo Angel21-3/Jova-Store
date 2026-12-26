@@ -61,11 +61,9 @@ export function PaymentInstructions({
   }
 
   const whatsappUrl = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
-    `Hola Jova Store, ${
-      accounts.length > 0
-        ? "les envío el comprobante de mi pago"
-        : "necesito los datos para pagar mi pedido"
-    }${orderNumber ? ` del pedido ${orderNumber}` : ""}.`
+    `Hola Jova Store, les envío el comprobante de mi pago${
+      orderNumber ? ` del pedido ${orderNumber}` : ""
+    }.`
   )}`;
 
   return (
@@ -103,7 +101,8 @@ export function PaymentInstructions({
         <p role="status">Cargando cuentas...</p>
       ) : accounts.length === 0 ? (
         <p className="payment-empty">
-          Escríbenos por WhatsApp y te enviaremos los datos de la cuenta.
+          Las cuentas no están disponibles en este momento. Inténtalo de nuevo
+          en unos minutos.
         </p>
       ) : (
         <div className="payment-accounts">
@@ -160,12 +159,14 @@ export function PaymentInstructions({
         {copyMessage}
       </p>
 
+      {accounts.length > 0 && (
       <div className="payment-contact">
         <a href={whatsappUrl} target="_blank" rel="noreferrer">
-          {accounts.length > 0 ? "Enviar por WhatsApp" : "Pedir datos por WhatsApp"}
+          Enviar comprobante por WhatsApp
         </a>
         <a href={`mailto:${STORE_EMAIL}`}>{STORE_EMAIL}</a>
       </div>
+      )}
     </section>
   );
 }

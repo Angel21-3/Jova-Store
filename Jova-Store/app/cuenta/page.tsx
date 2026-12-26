@@ -704,6 +704,9 @@ Dirección: ${address}`;
   const cartShippingCost = getServientregaShippingCost(cartSubtotal);
   const cartTotal = cartSubtotal + cartShippingCost;
 
+  const isCheckingOut =
+    checkoutChannel !== null && accountSection === "ordenes";
+
   async function logout() {
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -912,7 +915,12 @@ Dirección: ${address}`;
             )}
           </div>
         ) : (
-          <div className="account-dashboard-layout">
+          <div
+            className={
+              isCheckingOut ? "account-checkout-layout" : "account-dashboard-layout"
+            }
+          >
+            {!isCheckingOut && (
             <aside className="account-sidebar">
               <h2>Administrar cuenta</h2>
               <nav aria-label="Administrar cuenta">
@@ -1005,6 +1013,7 @@ Dirección: ${address}`;
                 </a>
               </nav>
             </aside>
+            )}
 
             <div className="account-dashboard-main">
             <div className="account-title-row">
@@ -1082,7 +1091,7 @@ Dirección: ${address}`;
               </section>
             )}
 
-            {checkoutChannel && accountSection === "ordenes" ? (
+            {isCheckingOut ? (
               <section className="account-card order-checkout">
                 <p className="eyebrow">
                   {checkoutChannel === "whatsapp"
