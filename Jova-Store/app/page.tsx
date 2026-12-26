@@ -82,7 +82,10 @@ function getCarouselSlides(
           : promotion.product_ids
             ? "En productos seleccionados."
             : "En toda la tienda.",
-        images: included.slice(0, 3).map((product) => product.image_url),
+        photo: promotion.image_url ?? null,
+        productImages: included
+          .slice(0, 3)
+          .map((product) => product.image_url),
         percent: promotion.percent,
         buttonLabel: promotion.button_label ?? "Ver las ofertas",
         target: promotion.target,
@@ -98,7 +101,8 @@ function getCarouselSlides(
         : undefined,
       title: banner.title,
       subtitle: banner.subtitle,
-      images: [banner.image_url],
+      photo: banner.image_url,
+      productImages: [],
       buttonLabel: banner.button_label ?? "Ver más",
       target: banner.target,
     })),

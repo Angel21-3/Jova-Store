@@ -2,16 +2,19 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { type Banner, BANNER_COLUMNS } from "../utils/banners";
+import {
+  type Banner,
+  BANNER_COLUMNS,
+  removePhoto,
+  type UploadPhoto,
+} from "../utils/banners";
 import { TargetSelect } from "./target-select";
 
 type BannersAdminProps = {
   supabase: SupabaseClient;
   products: { id: string; name: string }[];
   categories: { id: string; name: string }[];
-  uploadImage: (
-    file: File
-  ) => Promise<{ imageName: string; publicUrl: string }>;
+  uploadImage: UploadPhoto;
 };
 
 export function BannersAdmin({
@@ -52,14 +55,6 @@ export function BannersAdmin({
     setFormVersion((version) => version + 1);
   }
 
-  async function removePhoto(imageName: string) {
-    const { error } = await supabase.storage
-      .from("product-images")
-      .remove([imageName]);
-    // An unused photo does not affect the store.
-    if (error) console.error("No se pudo borrar la foto sin uso.", error);
-  }
-
   async function saveBanner(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -69,14 +64,13 @@ export function BannersAdmin({
 
     setSaving(true);
     setMessage("");
-    let uploadedName: string | null = null;
+    let uploadedUrl: string | null = null;
 
     try {
       let imageUrl = editing?.image_url ?? "";
       if (newPhoto) {
-        const uploaded = await uploadImage(newPhoto);
-        uploadedName = uploaded.imageName;
-        imageUrl = uploaded.publicUrl;
+        uploadedUrl = (await uploadImage(newPhoto)).publicUrl;
+        imageUrl = uploadedUrl;
       }
 
       const values = {
@@ -94,7 +88,7 @@ export function BannersAdmin({
         throw new Error(error?.message ?? "sin permisos");
       }
     } catch (error) {
-      if (uploadedName) await removePhoto(uploadedName);
+      if (uploadedUrl) await removePhoto(supabase, uploadedUrl);
       setMessage(
         `No se pudo guardar la foto: ${
           error instanceof Error ? error.message : "error desconocido"
@@ -105,7 +99,7 @@ export function BannersAdmin({
     }
 
     if (editing && newPhoto) {
-      await removePhoto(editing.image_url.split("/").pop() ?? "");
+      await removePhoto(supabase, editing.image_url);
     }
     setSaving(false);
     openForm(null);
@@ -147,7 +141,7 @@ export function BannersAdmin({
       );
       return;
     }
-    await removePhoto(banner.image_url.split("/").pop() ?? "");
+    await removePhoto(supabase, banner.image_url);
     if (editing?.id === banner.id) openForm(null);
     setMessage("Foto eliminada del carrusel.");
     await loadAll();
@@ -197,9 +191,9 @@ export function BannersAdmin({
           <input type="file" name="photo" accept="image/*" required={!editing} />
         </label>
         <p className="admin-promo-example">
-          Medida recomendada: <strong>1920 × 768 px</strong>, horizontal, en JPG,
-          PNG o WebP. Pon las figuras a la derecha y deja la izquierda libre: ahí
-          van el título y el botón.
+          La foto sale completa, al lado de las letras. Medida recomendada:{" "}
+          <strong>1200 × 900 px</strong>, en JPG, PNG o WebP. Con un PNG sin
+          fondo, las figuras quedan sobre el color de la tienda.
         </p>
         <label>
           Título
@@ -225,14 +219,14 @@ export function BannersAdmin({
           Texto del botón
           <input
             name="button_label"
-            defaultValue={editing?.button_label ?? "Ver más"}
+            defaultValue={editing?.button_label ?? "Consultar por WhatsApp"}
             maxLength={30}
           />
         </label>
         <TargetSelect
           categories={categories}
           products={products}
-          defaultValue={editing?.target ?? "bajo-pedido"}
+          defaultValue={editing?.target ?? "whatsapp"}
         />
         <button className="account-submit" disabled={saving}>
           {saving ? "Guardando..." : "Guardar foto"}

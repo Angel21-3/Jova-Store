@@ -1281,6 +1281,7 @@ export default function AdminPage() {
               supabase={supabase}
               products={products}
               categories={categories}
+              uploadImage={(file) => uploadImage(file, 1920)}
             />
           )}
 

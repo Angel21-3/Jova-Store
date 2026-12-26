@@ -11,10 +11,9 @@ export type Promotion = {
   show_in_carousel: boolean;
   button_label: string | null;
   target: string;
+  /** Missing until the photo migration is applied. */
+  image_url?: string | null;
 };
-
-export const PROMOTION_COLUMNS =
-  "id,title,percent,category,product_ids,ends_on,active,show_in_carousel,button_label,target";
 
 type PricedProduct = {
   id: string;
@@ -84,7 +83,7 @@ export function applyPromotions<T extends PricedProduct>(
 export async function loadPromotions(supabase: SupabaseClient) {
   const { data, error } = await supabase
     .from("promotions")
-    .select(PROMOTION_COLUMNS)
+    .select("*")
     .eq("active", true)
     .order("created_at", { ascending: false });
 

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import {
   applyPromotions,
   type Promotion,
-  PROMOTION_COLUMNS,
 } from "../../../utils/promotions";
 
 type ProductLayoutProps = {
@@ -43,7 +42,7 @@ export async function generateMetadata({
         `products?id=eq.${id}&visible=eq.true&select=id,category,name,price,image_url`
       ),
       readTable<Promotion>(
-        `promotions?active=eq.true&select=${PROMOTION_COLUMNS}`
+        "promotions?active=eq.true&select=*"
       ).catch((error) => {
         // Without discounts, the preview still shows the photo.
         console.error("No se pudieron leer los descuentos.", error);

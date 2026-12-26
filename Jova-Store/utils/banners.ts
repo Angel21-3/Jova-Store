@@ -16,12 +16,12 @@ export const BANNER_COLUMNS =
 /** Catalog filter that shows only discounted products. */
 export const OFFERS_FILTER = "Ofertas";
 
-/** Catalog filter a carousel button opens, or null when it opens a product. */
+/** Catalog filter a carousel button opens; null for a product or WhatsApp. */
 export function getTargetFilter(target: string) {
   if (target === "ofertas") return OFFERS_FILTER;
   if (target === "bajo-pedido") return "Bajo pedido";
   if (target.startsWith("categoria:")) return target.slice("categoria:".length);
-  if (target.startsWith("producto:")) return null;
+  if (target === "whatsapp" || target.startsWith("producto:")) return null;
   return "Todos";
 }
 
@@ -45,4 +45,20 @@ export async function loadBanners(supabase: SupabaseClient) {
     return [];
   }
   return (data ?? []) as Banner[];
+}
+
+export type UploadPhoto = (
+  file: File
+) => Promise<{ imageName: string; publicUrl: string }>;
+
+/** Deletes a carousel photo that is no longer used. */
+export async function removePhoto(supabase: SupabaseClient, photoUrl: string) {
+  const imageName = photoUrl.split("/").pop();
+  if (!imageName) return;
+
+  const { error } = await supabase.storage
+    .from("product-images")
+    .remove([imageName]);
+  // An unused photo does not affect the store.
+  if (error) console.error("No se pudo borrar la foto sin uso.", error);
 }

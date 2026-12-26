@@ -14,6 +14,7 @@ export function TargetSelect({
     <label>
       ¿A dónde lleva el botón?
       <select name="target" defaultValue={defaultValue}>
+        <option value="whatsapp">WhatsApp, para consultar</option>
         <option value="ofertas">Productos en oferta</option>
         <option value="bajo-pedido">Productos bajo pedido</option>
         <option value="catalogo">Todo el catálogo</option>
