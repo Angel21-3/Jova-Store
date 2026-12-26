@@ -80,6 +80,18 @@ abierta; mientras esté activa, revisa si entran pedidos nuevos cada 30 segundos
 y muestra un aviso del sistema. No hace falta configurar WhatsApp ni ejecutar
 una migración SQL para estas notificaciones.
 
+### Avisos de pedidos nuevos
+
+The store owner gets an email for every new order. Deploy the function first,
+then apply the migration that calls it:
+
+1. `npx supabase functions deploy new-order-email --project-ref urupggabwrlhiwfcoebr`
+2. `supabase/migrations/20261227000000_notify_new_orders.sql`
+
+It uses the same `WELCOME_SMTP_USER` and `WELCOME_SMTP_PASSWORD` secrets as the
+welcome email and writes to that mailbox. To use another one, set the
+`ORDER_NOTIFICATION_EMAIL` secret.
+
 ### Cuentas bancarias
 
 Apply `supabase/migrations/20261226230000_add_payment_accounts.sql`, then add the
