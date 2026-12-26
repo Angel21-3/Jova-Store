@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { PaymentAccountsAdmin } from "../../components/payment-accounts-admin";
 import { createClient } from "../../utils/supabase/client";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
@@ -50,6 +51,10 @@ const ADMIN_SECTIONS = {
     label: "Categorías",
     description: "Organiza el catálogo por franquicia o tipo de producto.",
   },
+  cuentas: {
+    label: "Cuentas bancarias",
+    description: "Datos que ven tus clientes para pagar por transferencia.",
+  },
 } as const;
 
 type AdminSection = keyof typeof ADMIN_SECTIONS;
@@ -60,6 +65,9 @@ function getSectionFromUrl(): AdminSection {
     ? (section as AdminSection)
     : "pedidos";
 }
+
+// Products of a deleted category are moved here.
+const FALLBACK_CATEGORY = "Otros";
 
 type ProductFilter = "all" | "visible" | "hidden" | "sold-out";
 
@@ -592,6 +600,60 @@ export default function AdminPage() {
     setCategory(cleanName);
     setNewCategory("");
     setMessage("Categoría creada correctamente.");
+    await loadData();
+  }
+
+  async function deleteCategory(item: Category) {
+    const affectedIds = products
+      .filter((product) => product.category === item.name)
+      .map((product) => product.id);
+    const confirmed = window.confirm(
+      affectedIds.length > 0
+        ? `¿Eliminar ${item.name}? Sus ${affectedIds.length} productos pasarán a ${FALLBACK_CATEGORY}.`
+        : `¿Eliminar la categoría ${item.name}?`
+    );
+    if (!confirmed) return;
+
+    setMessage("");
+    if (affectedIds.length > 0) {
+      const { error } = await supabase
+        .from("products")
+        .update({ category: FALLBACK_CATEGORY })
+        .in("id", affectedIds);
+
+      if (error) {
+        setMessage(`No se pudieron mover los productos: ${error.message}`);
+        return;
+      }
+    }
+
+    // Row-level security hides a blocked delete, so check the returned rows.
+    const { data, error } = await supabase
+      .from("categories")
+      .delete()
+      .eq("id", item.id)
+      .select("id");
+
+    if (error || !data?.length) {
+      let restoreFailed = false;
+      if (affectedIds.length > 0) {
+        const { error: restoreError } = await supabase
+          .from("products")
+          .update({ category: item.name })
+          .in("id", affectedIds);
+        restoreFailed = restoreError !== null;
+      }
+      setMessage(
+        `No se pudo eliminar la categoría: ${error?.message ?? "falta el permiso en Supabase"}.${
+          restoreFailed ? ` Sus productos quedaron en ${FALLBACK_CATEGORY}.` : ""
+        }`
+      );
+      await loadData();
+      return;
+    }
+
+    if (category === item.name) setCategory(FALLBACK_CATEGORY);
+    setMessage(`Categoría ${item.name} eliminada.`);
     await loadData();
   }
 
@@ -1172,19 +1234,38 @@ export default function AdminPage() {
               Agregar categoría
             </button>
 
-            <div style={styles.categoryList}>
-              {categories.map((item) => (
-                <span style={styles.categoryTag} key={item.id}>
-                  {item.name} (
-                  {
-                    products.filter((product) => product.category === item.name)
-                      .length
-                  }
-                  )
-                </span>
-              ))}
-            </div>
+            <ul className="admin-category-list">
+              {categories.map((item) => {
+                const count = products.filter(
+                  (product) => product.category === item.name
+                ).length;
+
+                return (
+                  <li key={item.id}>
+                    <span>
+                      <strong>{item.name}</strong>
+                      <small>
+                        {count} {count === 1 ? "producto" : "productos"}
+                      </small>
+                    </span>
+                    {item.name !== FALLBACK_CATEGORY && (
+                      <button
+                        type="button"
+                        onClick={() => void deleteCategory(item)}
+                        aria-label={`Eliminar categoría ${item.name}`}
+                      >
+                        Eliminar
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </form>
+          )}
+
+          {section === "cuentas" && (
+            <PaymentAccountsAdmin supabase={supabase} />
           )}
 
         {section === "productos" && (
@@ -1760,20 +1841,6 @@ const styles: Record<string, React.CSSProperties> = {
     color: "white",
     fontWeight: 800,
     cursor: "pointer",
-  },
-  categoryList: {
-    marginTop: "17px",
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "7px",
-  },
-  categoryTag: {
-    padding: "6px 9px",
-    borderRadius: "999px",
-    background: "var(--lavender)",
-    color: "var(--purple)",
-    fontSize: "12px",
-    fontWeight: 800,
   },
   previewImage: {
     width: "110px",

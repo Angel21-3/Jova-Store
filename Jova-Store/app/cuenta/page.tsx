@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import { PaymentInstructions } from "../../components/payment-instructions";
 import { createClient } from "../../utils/supabase/client";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
@@ -131,6 +132,7 @@ export default function AccountPage() {
     subtotal: number;
     shippingCost: number;
     total: number;
+    receiptAttached: boolean;
   } | null>(null);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [userEmail, setUserEmail] = useState("");
@@ -665,6 +667,7 @@ Dirección: ${address}`;
       subtotal,
       shippingCost,
       total,
+      receiptAttached: receiptPath !== null,
     });
     window.localStorage.removeItem("jova-cart");
     setCart([]);
@@ -1062,6 +1065,20 @@ Dirección: ${address}`;
                   </span>
                   <strong>Total: ${orderConfirmation.total.toFixed(2)}</strong>
                 </div>
+                {orderConfirmation.receiptAttached ? (
+                  <p className="payment-empty">
+                    Recibimos tu comprobante. Verificaremos el pago y verás aquí
+                    cuando el pedido esté aprobado.
+                  </p>
+                ) : (
+                  <PaymentInstructions
+                    supabase={supabase}
+                    total={orderConfirmation.total}
+                    orderNumber={
+                      orderConfirmation.orderNumber ?? orderConfirmation.orderId
+                    }
+                  />
+                )}
               </section>
             )}
 
@@ -1121,7 +1138,7 @@ Dirección: ${address}`;
                         onChange={(event) => setPhone(event.target.value)}
                         autoComplete="tel"
                         minLength={7}
-                        pattern="[0-9+() -]{7,20}"
+                        pattern="[0-9+\(\) \-]{7,20}"
                         required
                       />
                     </label>
@@ -1172,16 +1189,9 @@ Dirección: ${address}`;
                       </span>
                       <strong>Total: ${cartTotal.toFixed(2)}</strong>
                     </div>
-                    <div className="checkout-payment-method">
-                      <strong>Método de pago</strong>
-                      <span>Transferencia</span>
-                      <small>
-                        Adjunta el comprobante de transferencia para que podamos
-                        revisar tu pedido.
-                      </small>
-                    </div>
+                    <PaymentInstructions supabase={supabase} total={cartTotal} />
                     <label className="receipt-upload">
-                      Foto del comprobante de transferencia (opcional)
+                      Adjunta tu comprobante (puedes enviarlo después)
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -1272,7 +1282,7 @@ Dirección: ${address}`;
                     onChange={(event) => setPhone(event.target.value)}
                     autoComplete="tel"
                     minLength={7}
-                    pattern="[0-9+() -]{7,20}"
+                    pattern="[0-9+\(\) \-]{7,20}"
                     required
                   />
                 </label>

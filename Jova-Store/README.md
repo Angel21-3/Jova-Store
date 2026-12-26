@@ -80,6 +80,14 @@ abierta; mientras esté activa, revisa si entran pedidos nuevos cada 30 segundos
 y muestra un aviso del sistema. No hace falta configurar WhatsApp ni ejecutar
 una migración SQL para estas notificaciones.
 
+### Cuentas bancarias
+
+Apply `supabase/migrations/20261226230000_add_payment_accounts.sql`, then add the
+accounts under **Administración → Cuentas bancarias**. They are stored only in
+Supabase and shown to signed-in customers at checkout. Never commit account
+numbers or identity documents: this repository is public. The same migration
+lets administrators delete categories.
+
 ### Seguimiento del envío
 
 After an order is approved, Administration can set its shipping status to
