@@ -218,13 +218,12 @@ Disponibilidad: ${getProductAvailability(product)}`;
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" className="product-brand">
           <img
-            src="/jova-logo.png"
+            className="brand-wordmark"
+            src="/jova-wordmark.webp"
             alt="Jova Store"
+            width={498}
+            height={300}
           />
-
-          <strong>
-            JOVA <span>STORE</span>
-          </strong>
         </a>
 
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
@@ -444,17 +443,6 @@ Disponibilidad: ${getProductAvailability(product)}`;
           color: var(--ink);
           text-decoration: none;
           font-size: 21px;
-        }
-
-        .product-brand img {
-          width: 52px;
-          height: 52px;
-          object-fit: cover;
-          border-radius: 50%;
-        }
-
-        .product-brand span {
-          color: var(--purple);
         }
 
         .catalog-link {
@@ -775,10 +763,6 @@ Disponibilidad: ${getProductAvailability(product)}`;
 
           .product-header {
             padding: 10px 17px;
-          }
-
-          .product-brand strong {
-            font-size: 17px;
           }
 
           .detail-kicker {

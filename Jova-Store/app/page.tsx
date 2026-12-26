@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HeaderSearch } from "../components/header-search";
 import { createClient } from "../utils/supabase/client";
 import {
   getProductAvailability,
@@ -41,6 +42,10 @@ function syncCart(cart: CartItem[], products: Product[]) {
       },
     ];
   });
+}
+
+function scrollToCatalog() {
+  document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
 }
 
 function cartSignature(cart: CartItem[]) {
@@ -430,49 +435,29 @@ export default function Home() {
           aria-label="Jova Store, inicio"
         >
           <img
-            src="/jova-logo.png"
-            alt="Logo de Jova Store"
-            width={52}
-            height={52}
+            className="brand-wordmark"
+            src="/jova-wordmark.webp"
+            alt="Jova Store"
+            width={498}
+            height={300}
           />
-
-          <span>
-            JOVA <b>STORE</b>
-          </span>
         </a>
 
-        <form
-          className="header-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            document
-              .getElementById("catalogo")
-              ?.scrollIntoView({ behavior: "smooth" });
+        <HeaderSearch
+          value={search}
+          products={products}
+          categories={categories}
+          onChange={setSearch}
+          onSelectCategory={(category) => {
+            setSearch("");
+            setFilter(category);
+            scrollToCatalog();
           }}
-        >
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar productos..."
-            aria-label="Buscar productos"
-          />
-          <button type="submit" aria-label="Buscar">
-            <svg
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-4-4" />
-            </svg>
-          </button>
-        </form>
+          onShowResults={() => {
+            setFilter("Todos");
+            scrollToCatalog();
+          }}
+        />
 
         <nav className="topbar-actions" aria-label="Navegación principal">
           <a href="#catalogo">Catálogo</a>

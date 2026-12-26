@@ -720,10 +720,13 @@ Dirección: ${address}`;
       <header className="account-header">
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="brand" href="/">
-          <img src="/jova-logo.png" alt="" width={42} height={42} />
-          <span>
-            JOVA <b>STORE</b>
-          </span>
+          <img
+            className="brand-wordmark"
+            src="/jova-wordmark.webp"
+            alt="Jova Store"
+            width={498}
+            height={300}
+          />
         </a>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="account-store-link" href="/">

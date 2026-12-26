@@ -6,6 +6,7 @@ import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
 import { formatShippingCost } from "../../utils/shipping";
 import { getProductImages } from "../../utils/product-images";
+import { normalizeText } from "../../utils/text";
 import {
   getProductAvailability,
   getProductStock,
@@ -27,6 +28,40 @@ type Category = {
   id: string;
   name: string;
 };
+
+const ADMIN_SECTIONS = {
+  pedidos: {
+    label: "Pedidos",
+    description: "Consulta las compras y actualiza el seguimiento de cada envío.",
+  },
+  pagos: {
+    label: "Verificar pagos",
+    description: "Revisa los comprobantes y aprueba o rechaza cada pago.",
+  },
+  productos: {
+    label: "Productos",
+    description: "Edita, oculta o elimina los productos de la tienda.",
+  },
+  agregar: {
+    label: "Agregar producto",
+    description: "Completa los datos y publica el producto en la tienda.",
+  },
+  categorias: {
+    label: "Categorías",
+    description: "Organiza el catálogo por franquicia o tipo de producto.",
+  },
+} as const;
+
+type AdminSection = keyof typeof ADMIN_SECTIONS;
+
+function getSectionFromUrl(): AdminSection {
+  const section = window.location.hash.slice(1);
+  return Object.hasOwn(ADMIN_SECTIONS, section)
+    ? (section as AdminSection)
+    : "pedidos";
+}
+
+type ProductFilter = "all" | "visible" | "hidden" | "sold-out";
 
 const SHIPPING_STATUSES = [
   { value: "pedido_recibido", label: "Pedido recibido" },
@@ -83,7 +118,9 @@ export default function AdminPage() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [orderFilter, setOrderFilter] = useState<"all" | "pending">("all");
+  const [section, setSection] = useState<AdminSection>("pedidos");
+  const [productSearch, setProductSearch] = useState("");
+  const [productFilter, setProductFilter] = useState<ProductFilter>("all");
   const [orderReviewMessage, setOrderReviewMessage] = useState<{
     orderId: string;
     text: string;
@@ -107,8 +144,47 @@ export default function AdminPage() {
   const [newCategory, setNewCategory] = useState("");
   const [message, setMessage] = useState("");
   const pendingOrders = orders.filter((order) => order.status === "pendiente");
-  const visibleOrders =
-    orderFilter === "pending" ? pendingOrders : orders;
+  const visibleOrders = section === "pagos" ? pendingOrders : orders;
+  const ordersToDeliver = orders.filter(
+    (order) =>
+      order.status === "aprobado" && order.shipping_status !== "entregado"
+  );
+  const visibleProductCount = products.filter(
+    (product) => product.visible
+  ).length;
+  const soldOutCount = products.filter(
+    (product) => getProductAvailability(product) === "Agotado"
+  ).length;
+  const productQuery = normalizeText(productSearch);
+  const filteredProducts = products.filter(
+    (product) =>
+      normalizeText(`${product.name} ${product.category}`).includes(
+        productQuery
+      ) &&
+      (productFilter === "all" ||
+        (productFilter === "visible" && product.visible) ||
+        (productFilter === "hidden" && !product.visible) ||
+        (productFilter === "sold-out" &&
+          getProductAvailability(product) === "Agotado"))
+  );
+
+  useEffect(() => {
+    const syncSection = () => setSection(getSectionFromUrl());
+
+    // The URL hash keeps the open section after a reload.
+    syncSection();
+    window.addEventListener("popstate", syncSection);
+    return () => window.removeEventListener("popstate", syncSection);
+  }, []);
+
+  function openSection(nextSection: AdminSection) {
+    if (nextSection !== section) {
+      window.history.pushState(null, "", `#${nextSection}`);
+      setSection(nextSection);
+    }
+    setMessage("");
+    window.scrollTo(0, 0);
+  }
 
   const loadOrders = useCallback(async () => {
     const { data, error } = await supabase
@@ -649,6 +725,9 @@ export default function AdminPage() {
       }
 
       resetForm();
+      window.history.replaceState(null, "", "#productos");
+      setSection("productos");
+      window.scrollTo(0, 0);
       await loadData();
     } catch (error) {
       console.error(error);
@@ -683,12 +762,7 @@ export default function AdminPage() {
     setStockQuantity(String(getProductStock(product)));
     setCurrentImages(getProductImages(product));
     setImages([]);
-    setMessage("Editando producto.");
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    openSection("agregar");
   }
 
   function resetForm() {
@@ -789,7 +863,7 @@ export default function AdminPage() {
             </strong>
           </div>
 
-          <h1 style={styles.title}>Administrar productos</h1>
+          <h1 style={styles.title}>Administración</h1>
 
           <p style={styles.description}>
             Ingresa con tu usuario de administrador.
@@ -843,14 +917,12 @@ export default function AdminPage() {
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" style={styles.loginBrand}>
           <img
-            src="/jova-logo.png"
+            src="/jova-wordmark.webp"
             alt="Jova Store"
-            style={styles.logo}
+            width={498}
+            height={300}
+            style={styles.wordmark}
           />
-
-          <strong style={styles.brandText}>
-            JOVA <span style={styles.purple}>STORE</span>
-          </strong>
         </a>
 
         <div style={styles.headerButtons}>
@@ -873,41 +945,82 @@ export default function AdminPage() {
         </div>
       </header>
 
-      <section style={styles.adminHeader}>
-        <p style={styles.label}>ADMINISTRACIÓN</p>
-        <h1 style={styles.title}>Panel de administración</h1>
-        <p style={styles.description}>
-          Gestiona productos, pedidos y pagos desde un solo lugar.
-        </p>
-      </section>
+      <div className="admin-shell">
+        <nav className="admin-nav" aria-label="Secciones de administración">
+          {(Object.keys(ADMIN_SECTIONS) as AdminSection[]).map((key) => (
+            <button
+              type="button"
+              key={key}
+              aria-current={section === key ? "page" : undefined}
+              onClick={() => openSection(key)}
+            >
+              {key === "agregar" && editingId
+                ? "Editar producto"
+                : ADMIN_SECTIONS[key].label}
+              {key === "pagos" && pendingOrders.length > 0 && (
+                <span>{pendingOrders.length}</span>
+              )}
+            </button>
+          ))}
+        </nav>
 
-      <nav className="admin-section-nav" aria-label="Secciones de administración">
-        <a href="#product-form">Subir productos</a>
-        <a
-          href="#admin-orders"
-          onClick={() => setOrderFilter("all")}
-        >
-          Pedidos
-        </a>
-        <a
-          href="#admin-orders"
-          onClick={() => setOrderFilter("pending")}
-        >
-          Verificar pagos <span>{pendingOrders.length}</span>
-        </a>
-      </nav>
+        <div className="admin-panel">
+          <header className="admin-panel-header">
+            <h1>
+              {section === "agregar" && editingId
+                ? "Editar producto"
+                : ADMIN_SECTIONS[section].label}
+            </h1>
+            <p>{ADMIN_SECTIONS[section].description}</p>
+          </header>
 
-      <section className="admin-content">
-        <div>
+          {message && (
+            <p className="admin-message" role="status">
+              {message}
+            </p>
+          )}
+
+          {section === "pedidos" && (
+            <div className="admin-summary">
+              <button type="button" onClick={() => openSection("pagos")}>
+                <strong>{pendingOrders.length}</strong>
+                Pagos por verificar
+              </button>
+              <div>
+                <strong>{ordersToDeliver.length}</strong>
+                Envíos por entregar
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setProductFilter("visible");
+                  openSection("productos");
+                }}
+              >
+                <strong>{visibleProductCount}</strong>
+                Productos visibles
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProductFilter("sold-out");
+                  openSection("productos");
+                }}
+              >
+                <strong>{soldOutCount}</strong>
+                Productos agotados
+              </button>
+            </div>
+          )}
+
+          {/* Stays mounted so an unfinished product survives switching sections. */}
+          <div hidden={section !== "agregar"}>
           <form
             id="product-form"
+            className="admin-product-form"
             style={styles.formCard}
             onSubmit={saveProduct}
           >
-            <h2 style={styles.subtitle}>
-              {editingId ? "Editar producto" : "Agregar un Funko"}
-            </h2>
-
             {currentImages.length > 0 && (
               <div style={styles.imagePreviews}>
                 {currentImages.map((imageUrl, index) => (
@@ -1028,16 +1141,17 @@ export default function AdminPage() {
                 type="button"
                 onClick={() => {
                   resetForm();
-                  setMessage("");
+                  openSection("productos");
                 }}
               >
                 Cancelar edición
               </button>
             )}
 
-            {message && <p style={styles.message}>{message}</p>}
           </form>
+          </div>
 
+          {section === "categorias" && (
           <form style={styles.categoryCard} onSubmit={addCategory}>
             <h2 style={styles.subtitle}>Crear categoría</h2>
 
@@ -1061,20 +1175,56 @@ export default function AdminPage() {
             <div style={styles.categoryList}>
               {categories.map((item) => (
                 <span style={styles.categoryTag} key={item.id}>
-                  {item.name}
+                  {item.name} (
+                  {
+                    products.filter((product) => product.category === item.name)
+                      .length
+                  }
+                  )
                 </span>
               ))}
             </div>
           </form>
-        </div>
+          )}
 
+        {section === "productos" && (
         <section style={styles.productsSection}>
-          <h2 style={styles.subtitle}>
-            Productos publicados ({products.length})
-          </h2>
+          <div className="admin-product-tools">
+            <input
+              type="search"
+              value={productSearch}
+              onChange={(event) => setProductSearch(event.target.value)}
+              placeholder="Buscar por nombre o categoría..."
+              aria-label="Buscar en tus productos"
+            />
+            <select
+              value={productFilter}
+              onChange={(event) =>
+                setProductFilter(event.target.value as ProductFilter)
+              }
+              aria-label="Filtrar productos"
+            >
+              <option value="all">Todos</option>
+              <option value="visible">Visibles</option>
+              <option value="hidden">Ocultos</option>
+              <option value="sold-out">Agotados</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                resetForm();
+                openSection("agregar");
+              }}
+            >
+              Agregar producto
+            </button>
+          </div>
+          <p className="admin-count" role="status">
+            {filteredProducts.length} de {products.length} productos
+          </p>
 
           <div style={styles.productGrid}>
-            {products.map((product) => (
+            {filteredProducts.map((product) => (
               <article
                 style={{
                   ...styles.productCard,
@@ -1086,6 +1236,8 @@ export default function AdminPage() {
                   <img
                     src={product.image_url}
                     alt={product.name}
+                    loading="lazy"
+                    decoding="async"
                     style={styles.productImage}
                   />
 
@@ -1146,40 +1298,18 @@ export default function AdminPage() {
             ))}
           </div>
 
-          {products.length === 0 && (
+          {filteredProducts.length === 0 && (
             <p style={styles.empty}>
-              Todavía no has publicado productos.
+              {products.length === 0
+                ? "Todavía no has publicado productos."
+                : "Ningún producto coincide con tu búsqueda."}
             </p>
           )}
         </section>
+        )}
 
-        <section className="admin-orders-section" id="admin-orders">
-          <div className="admin-orders-heading">
-            <h2 style={styles.subtitle}>
-              {orderFilter === "pending" ? "Verificar pagos" : "Pedidos"} (
-              {visibleOrders.length})
-            </h2>
-            <div
-              className="admin-order-filters"
-              role="group"
-              aria-label="Filtrar pedidos"
-            >
-              <button
-                type="button"
-                aria-pressed={orderFilter === "all"}
-                onClick={() => setOrderFilter("all")}
-              >
-                Todos los pedidos
-              </button>
-              <button
-                type="button"
-                aria-pressed={orderFilter === "pending"}
-                onClick={() => setOrderFilter("pending")}
-              >
-                Pagos por verificar ({pendingOrders.length})
-              </button>
-            </div>
-          </div>
+        {(section === "pedidos" || section === "pagos") && (
+        <section className="admin-orders-section">
           <div style={styles.notificationSettings}>
             <button
               style={styles.notificationButton}
@@ -1205,7 +1335,7 @@ export default function AdminPage() {
 
           {visibleOrders.length === 0 ? (
             <p style={styles.empty}>
-              {orderFilter === "pending"
+              {section === "pagos"
                 ? "No hay pagos por verificar."
                 : "Todavía no hay pedidos."}
             </p>
@@ -1473,7 +1603,9 @@ export default function AdminPage() {
             </div>
           )}
         </section>
-      </section>
+        )}
+        </div>
+      </div>
     </main>
   );
 }
@@ -1514,6 +1646,10 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "50%",
     objectFit: "cover",
   },
+  wordmark: {
+    width: "auto",
+    height: "68px",
+  },
   brandText: {
     fontSize: "22px",
     fontWeight: 900,
@@ -1544,11 +1680,6 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 800,
     cursor: "pointer",
   },
-  adminHeader: {
-    maxWidth: "1200px",
-    margin: "auto",
-    padding: "45px 25px 28px",
-  },
   loginCard: {
     width: "100%",
     maxWidth: "430px",
@@ -1566,17 +1697,11 @@ const styles: Record<string, React.CSSProperties> = {
     boxShadow: "7px 7px 0 var(--ink)",
   },
   categoryCard: {
-    marginTop: "25px",
+    maxWidth: "720px",
     padding: "25px",
     background: "white",
     border: "1px solid var(--line)",
     borderRadius: "16px",
-  },
-  label: {
-    margin: "0 0 10px",
-    color: "var(--purple)",
-    fontWeight: 900,
-    letterSpacing: "3px",
   },
   title: {
     margin: "0 0 10px",
@@ -1689,7 +1814,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   productGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
     gap: "18px",
   },
   productCard: {
@@ -1704,9 +1829,12 @@ const styles: Record<string, React.CSSProperties> = {
   },
   productImage: {
     width: "100%",
-    height: "240px",
+    display: "block",
+    height: "200px",
+    padding: "8px",
     objectFit: "contain",
-    background: "#f1f1f1",
+    background: "white",
+    borderBottom: "1px solid var(--line)",
   },
   visibilityBadge: {
     position: "absolute",
@@ -1734,6 +1862,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "22px",
   },
   actionGrid: {
+    marginTop: "14px",
     display: "grid",
     gridTemplateColumns: "1fr 1fr",
     gap: "8px",
