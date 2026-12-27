@@ -1986,3 +1986,12 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
   .category-photo { width: 80px; height: 80px; }
 }
 @media (prefers-reduced-motion: reduce) { .category-photo { transition: none; } }
+
+/* Category photos in the admin panel */
+.admin-category-help { margin: 24px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.admin-category-list li { flex-wrap: wrap; justify-content: flex-start; }
+.admin-category-list li > span { flex: 1 1 130px; }
+.admin-category-list .category-photo { flex: none; width: 56px; height: 56px; border-width: 0; font-size: 22px; }
+.admin-category-upload { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 9px; background: var(--lavender); color: var(--purple-dark); font-size: 14px; font-weight: 750; cursor: pointer; }
+.admin-category-upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.admin-category-upload:focus-within { outline: 3px solid var(--purple); outline-offset: 2px; }

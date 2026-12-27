@@ -217,6 +217,9 @@ export default function Home() {
   const [supabase] = useState(() => createClient());
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
+  const [categoryPhotos, setCategoryPhotos] = useState<
+    Record<string, string>
+  >({});
   const [slides, setSlides] = useState<CarouselSlide[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
@@ -245,7 +248,7 @@ export default function Home() {
           .select("*")
           .eq("visible", true)
           .order("created_at", { ascending: false }),
-        supabase.from("categories").select("name").order("name"),
+        supabase.from("categories").select("*").order("name"),
         loadPromotions(supabase),
         loadBanners(supabase),
       ]);
@@ -284,6 +287,13 @@ export default function Home() {
       } else {
         setCategories(
           categoriesResult.data?.map((category) => category.name) ?? []
+        );
+        setCategoryPhotos(
+          Object.fromEntries(
+            (categoriesResult.data ?? [])
+              .filter((category) => category.image_url)
+              .map((category) => [category.name, category.image_url])
+          )
         );
       }
 
@@ -774,7 +784,8 @@ export default function Home() {
               const photo =
                 category === ALL_CATEGORIES
                   ? "/jova-logo.png"
-                  : products.find(
+                  : categoryPhotos[category] ||
+                    products.find(
                       (product) =>
                         product.category === category && product.image_url
                     )?.image_url;

@@ -117,6 +117,12 @@ Administración > Suscriptores. Requiere la migración
 `20261227040000_add_newsletter_discount.sql` y la función
 `discount-code-email`, que usa los mismos secretos SMTP que `welcome-email`.
 
+### Fotos de las categorías
+
+En Administración > Categorías se sube la foto de cada una (600 × 600 px). Sin
+foto propia se usa la del último producto. Requiere la migración
+`20261227050000_add_category_photo.sql`.
+
 ### Seguimiento del envío
 
 After an order is approved, Administration can set its shipping status to

@@ -6,6 +6,7 @@ import { SubscribersAdmin } from "../../components/subscribers-admin";
 import { PromotionsAdmin } from "../../components/promotions-admin";
 import { PaymentAccountsAdmin } from "../../components/payment-accounts-admin";
 import { createClient } from "../../utils/supabase/client";
+import { removePhoto } from "../../utils/banners";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
 import { formatShippingCost } from "../../utils/shipping";
@@ -31,6 +32,7 @@ type Product = {
 type Category = {
   id: string;
   name: string;
+  image_url?: string | null;
 };
 
 const ADMIN_SECTIONS = {
@@ -618,6 +620,45 @@ export default function AdminPage() {
     await loadData();
   }
 
+  /** Without a file, the category shows its newest product again. */
+  async function saveCategoryPhoto(item: Category, file: File | null) {
+    setSaving(true);
+    setMessage(file ? "Subiendo foto..." : "Quitando foto...");
+
+    let photoUrl: string | null = null;
+    try {
+      if (file) photoUrl = (await uploadImage(file, 600)).publicUrl;
+
+      // Row-level security hides a blocked update, so check the returned rows.
+      const { data, error } = await supabase
+        .from("categories")
+        .update({ image_url: photoUrl })
+        .eq("id", item.id)
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("falta el permiso en Supabase");
+    } catch (error) {
+      console.error(error);
+      if (photoUrl) await removePhoto(supabase, photoUrl);
+      setMessage(
+        `No se pudo guardar la foto: ${
+          (error as { message?: string }).message ?? "error desconocido"
+        }`
+      );
+      setSaving(false);
+      return;
+    }
+
+    if (item.image_url) await removePhoto(supabase, item.image_url);
+    setMessage(
+      file
+        ? `Foto de ${item.name} guardada.`
+        : `${item.name} vuelve a usar la foto de su último producto.`
+    );
+    await loadData();
+    setSaving(false);
+  }
+
   async function deleteCategory(item: Category) {
     const affectedIds = products
       .filter((product) => product.category === item.name)
@@ -667,6 +708,7 @@ export default function AdminPage() {
       return;
     }
 
+    if (item.image_url) await removePhoto(supabase, item.image_url);
     if (category === item.name) setCategory(FALLBACK_CATEGORY);
     setMessage(`Categoría ${item.name} eliminada.`);
     await loadData();
@@ -1251,20 +1293,61 @@ export default function AdminPage() {
               Agregar categoría
             </button>
 
+            <p className="admin-category-help">
+              Si no subes una foto, la tienda usa la del último producto de la
+              categoría. Mejor una foto cuadrada de 600 × 600 px, con un solo
+              personaje en el centro.
+            </p>
+
             <ul className="admin-category-list">
               {categories.map((item) => {
-                const count = products.filter(
+                const categoryProducts = products.filter(
                   (product) => product.category === item.name
-                ).length;
+                );
+                const count = categoryProducts.length;
+                const photo =
+                  item.image_url ||
+                  categoryProducts.find(
+                    (product) => product.visible && product.image_url
+                  )?.image_url;
 
                 return (
                   <li key={item.id}>
+                    <div className="category-photo" aria-hidden="true">
+                      {photo ? <img src={photo} alt="" /> : item.name.charAt(0)}
+                    </div>
                     <span>
                       <strong>{item.name}</strong>
                       <small>
                         {count} {count === 1 ? "producto" : "productos"}
+                        {" · "}
+                        {item.image_url ? "foto propia" : "foto automática"}
                       </small>
                     </span>
+                    <label className="admin-category-upload">
+                      {item.image_url ? "Cambiar foto" : "Subir foto"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        aria-label={`Foto de ${item.name}`}
+                        disabled={saving}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.target.value = "";
+                          if (file) void saveCategoryPhoto(item, file);
+                        }}
+                      />
+                    </label>
+                    {item.image_url && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => void saveCategoryPhoto(item, null)}
+                        aria-label={`Quitar la foto de ${item.name}`}
+                      >
+                        Quitar foto
+                      </button>
+                    )}
                     {item.name !== FALLBACK_CATEGORY && (
                       <button
                         type="button"
