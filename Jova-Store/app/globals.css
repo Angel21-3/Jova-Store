@@ -1916,6 +1916,60 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
   .catalog-filters { gap: 12px; margin: 20px 0 22px; }
 }
 
+/* Newsletter */
+.newsletter-section { padding: 52px max(28px, calc((100vw - 1144px) / 2)); display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 48px; background: var(--lavender); }
+.newsletter-section h2 { font-size: clamp(30px, 3.4vw, 42px); }
+.newsletter-section > div > p { margin: 12px 0 0; max-width: 480px; line-height: 1.5; }
+.newsletter-form { display: grid; gap: 12px; }
+.newsletter-form > div { display: flex; gap: 10px; }
+.newsletter-form input[type="email"] { flex: 1; min-width: 0; min-height: 52px; padding: 0 16px; border: 1.5px solid #b9a3cf; border-radius: 12px; background: white; font-size: 16px; }
+.newsletter-form input[type="email"]:focus-visible { border-color: var(--purple); outline: 3px solid #cdb6e4; }
+.newsletter-form button { min-height: 52px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--purple); color: white; font-size: 16px; font-weight: 800; cursor: pointer; }
+.newsletter-form button:hover { background: var(--purple-dark); }
+.newsletter-form button:disabled { opacity: .6; cursor: default; }
+.newsletter-form label { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+.newsletter-form label input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--purple); }
+.newsletter-form [role="alert"] { margin: 0; color: #a33b3b; font-size: 14px; font-weight: 700; }
+.newsletter-done { margin: 0; font-size: 17px; line-height: 1.5; }
+.newsletter-popup { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 38px 32px 32px; border: 0; border-radius: 24px; background: white; color: var(--ink); overflow-y: auto; box-shadow: 0 24px 70px rgb(23 19 29 / .35); }
+.newsletter-popup::backdrop { background: rgb(23 19 29 / .62); }
+.newsletter-popup h2 { font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-weight: 800; }
+.newsletter-popup h2 b { display: block; color: var(--purple); font-size: 74px; font-weight: 900; letter-spacing: -.05em; line-height: 1; }
+.newsletter-popup > p { margin: 12px 0 20px; color: var(--muted); line-height: 1.5; }
+.newsletter-popup .newsletter-form > div { flex-direction: column; }
+.newsletter-popup .newsletter-form input[type="email"] { flex: none; }
+.newsletter-close { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; font-size: 27px; line-height: 1; cursor: pointer; }
+.newsletter-close:hover { background: var(--lavender); }
+.newsletter-later { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 16px; border: 0; background: transparent; color: var(--muted); font-size: 15px; font-weight: 700; cursor: pointer; }
+.admin-subscriber-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.admin-subscriber-tools button { min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 10px; background: white; font-weight: 750; cursor: pointer; }
+
+@media (max-width: 760px) {
+  .newsletter-section { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 38px 20px; }
+  .newsletter-form > div { flex-direction: column; }
+  .newsletter-form input[type="email"] { flex: none; }
+  .newsletter-popup { padding: 34px 22px 22px; }
+}
+.admin-remove { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: white; color: #a33b3b; font-weight: 750; cursor: pointer; }
+
+.newsletter-popup { text-align: center; }
+.newsletter-popup .newsletter-form { text-align: left; }
+.newsletter-logo { display: block; width: 132px; height: 132px; margin: -10px auto 12px; border-radius: 50%; object-fit: cover; }
+
+/* Discount code */
+.discount-code { display: grid; gap: 8px; margin-bottom: 14px; }
+.discount-code label { font-size: 14px; font-weight: 750; }
+.discount-code > div { display: flex; gap: 8px; }
+.discount-code input { flex: 1; width: auto; min-width: 0; min-height: 46px; padding: 0 14px; border: 1.5px solid #d3c7de; border-radius: 10px; background: white; font-size: 16px; text-transform: uppercase; }
+.discount-code button { min-height: 46px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--ink); color: white; font-weight: 750; cursor: pointer; }
+.discount-code button:disabled { opacity: .5; cursor: default; }
+.discount-code p { margin: 0; color: #a33b3b; font-size: 14px; font-weight: 700; }
+.discount-code-applied { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--lavender); font-size: 14px; }
+.discount-code-applied button { background: transparent; color: var(--purple); text-decoration: underline; }
+.discount-code-note { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.checkout-items + .discount-code { margin-top: 16px; }
+.cart-code-savings { color: #14794a; }
+
 /* Category tiles */
 .category-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 18px 10px; }
 .category-tiles button { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 15px; font-weight: 750; line-height: 1.2; text-align: center; cursor: pointer; }

@@ -108,6 +108,15 @@ producto tiene varios descuentos, se aplica el mayor. Requiere la migración
 `20261227010000_add_promotions_and_banners.sql`; el pedido se cobra con
 `product_sale_price`, que debe coincidir con `utils/promotions.ts`.
 
+### Suscriptores y descuento de bienvenida
+
+Los clientes se suscriben desde el inicio y reciben por correo un código único
+de 10% para su primera compra. Se escribe en el carrito, sirve una sola vez, se
+acepta uno por pedido y no se suma a otras ofertas. La lista se descarga en
+Administración > Suscriptores. Requiere la migración
+`20261227040000_add_newsletter_discount.sql` y la función
+`discount-code-email`, que usa los mismos secretos SMTP que `welcome-email`.
+
 ### Seguimiento del envío
 
 After an order is approved, Administration can set its shipping status to

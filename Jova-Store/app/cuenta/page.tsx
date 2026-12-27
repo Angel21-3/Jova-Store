@@ -4,7 +4,9 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { CheckoutSection } from "../../components/checkout-section";
 import { SiteHeader } from "../../components/site-header";
+import { DiscountCodeField } from "../../components/discount-code-field";
 import { notifyCartChange } from "../../utils/cart";
+import { useDiscountCode } from "../../utils/discount-code";
 import { applyPromotions, loadPromotions } from "../../utils/promotions";
 import { PaymentInstructions } from "../../components/payment-instructions";
 import { createClient } from "../../utils/supabase/client";
@@ -286,19 +288,29 @@ export default function AccountPage() {
     void loadUser();
   }, [loadUser]);
 
+  const discountCode = useDiscountCode(supabase, userEmail);
+  const codePercent = discountCode.discount?.percent ?? 0;
+
   useEffect(() => {
+    let cancelled = false;
+
     async function updateCartPrices() {
       const [{ data, error }, promotions] = await Promise.all([
         supabase.from("products").select("id,category,price").eq("visible", true),
         loadPromotions(supabase),
       ]);
+      if (cancelled) return;
       if (error) {
         console.error("No se pudieron actualizar los precios.", error);
         return;
       }
 
       // A discount may have started or ended since the cart was saved.
-      const currentProducts = applyPromotions(data ?? [], promotions);
+      const currentProducts = applyPromotions(
+        data ?? [],
+        promotions,
+        codePercent
+      );
       setCart((current) =>
         current.map((item) => {
           const product = currentProducts.find(({ id }) => id === item.id);
@@ -308,7 +320,10 @@ export default function AccountPage() {
     }
 
     void updateCartPrices();
-  }, [supabase]);
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, codePercent]);
 
   useEffect(() => {
     const {
@@ -623,6 +638,7 @@ export default function AccountPage() {
         })),
         p_channel: checkoutChannel,
         p_receipt_path: receiptPath,
+        p_discount_code: discountCode.discount?.code ?? null,
       }
     );
 
@@ -703,6 +719,7 @@ Dirección: ${address}`;
       receiptAttached: receiptPath !== null,
     });
     window.localStorage.removeItem("jova-cart");
+    discountCode.remove();
     notifyCartChange();
     setCart([]);
     setReceiptFile(null);
@@ -1244,6 +1261,13 @@ Dirección: ${address}`;
                           </li>
                         ))}
                       </ul>
+                      <DiscountCodeField {...discountCode} />
+                      {codePercent > 0 && (
+                        <p className="discount-code-note">
+                          Los precios ya incluyen tu {codePercent}%. No se suma a
+                          otras ofertas.
+                        </p>
+                      )}
                       <dl className="checkout-totals">
                         <div>
                           <dt>Subtotal</dt>

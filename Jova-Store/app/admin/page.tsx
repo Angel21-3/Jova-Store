@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { BannersAdmin } from "../../components/banners-admin";
+import { SubscribersAdmin } from "../../components/subscribers-admin";
 import { PromotionsAdmin } from "../../components/promotions-admin";
 import { PaymentAccountsAdmin } from "../../components/payment-accounts-admin";
 import { createClient } from "../../utils/supabase/client";
@@ -60,6 +61,10 @@ const ADMIN_SECTIONS = {
   carrusel: {
     label: "Carrusel",
     description: "Fotos de preventas y novedades que salen arriba en el inicio.",
+  },
+  suscriptores: {
+    label: "Suscriptores",
+    description: "Correos de clientes que aceptaron recibir ofertas y preventas.",
   },
   cuentas: {
     label: "Cuentas bancarias",
@@ -1292,6 +1297,10 @@ export default function AdminPage() {
               categories={categories}
               uploadImage={(file) => uploadImage(file, 1920)}
             />
+          )}
+
+          {section === "suscriptores" && (
+            <SubscribersAdmin supabase={supabase} />
           )}
 
           {section === "cuentas" && (

@@ -56,7 +56,8 @@ export function getSalePrice(price: number | string, percent: number) {
  */
 export function applyPromotions<T extends PricedProduct>(
   products: T[],
-  promotions: Promotion[]
+  promotions: Promotion[],
+  minimumPercent = 0
 ): (T & Discount)[] {
   const current = promotions.filter(
     (promotion) => promotion.active && !isPromotionExpired(promotion)
@@ -64,7 +65,7 @@ export function applyPromotions<T extends PricedProduct>(
 
   return products.map((product) => {
     const percent = Math.max(
-      0,
+      minimumPercent,
       ...current
         .filter((promotion) => promotionIncludes(promotion, product))
         .map((promotion) => promotion.percent)

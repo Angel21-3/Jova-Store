@@ -2,7 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type CarouselSlide, HomeCarousel } from "../components/home-carousel";
+import { DiscountCodeField } from "../components/discount-code-field";
 import { HeaderSearch } from "../components/header-search";
+import {
+  NewsletterPopup,
+  NewsletterSection,
+} from "../components/newsletter";
 import { ProductCard } from "../components/product-card";
 import { createClient } from "../utils/supabase/client";
 import {
@@ -14,9 +19,11 @@ import {
   formatShippingCost,
   getServientregaShippingCost,
 } from "../utils/shipping";
+import { useDiscountCode } from "../utils/discount-code";
 import { type Banner, loadBanners, OFFERS_FILTER } from "../utils/banners";
 import {
   applyPromotions,
+  getSalePrice,
   type Discount,
   isPromotionExpired,
   loadPromotions,
@@ -213,6 +220,7 @@ export default function Home() {
   const [slides, setSlides] = useState<CarouselSlide[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
+  const discountCode = useDiscountCode(supabase);
   const [categoryFilter, setCategoryFilter] = useState(ALL_CATEGORIES);
   const [sort, setSort] = useState<SortOption>("recent");
   const [loading, setLoading] = useState(true);
@@ -468,9 +476,21 @@ export default function Home() {
     (total, item) => total + Number(item.price) * item.quantity,
     0
   );
-  const cartShippingCost = getServientregaShippingCost(cartSubtotal);
-  const cartTotal = cartSubtotal + cartShippingCost;
-  const missingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - cartSubtotal);
+  // The code is not added to other offers: each product keeps its best price.
+  const codePercent = discountCode.discount?.percent ?? 0;
+  const codeSavings = cart.reduce((total, item) => {
+    const product = products.find(({ id }) => id === item.id);
+    if (!product || codePercent === 0) return total;
+    const codePrice = getSalePrice(
+      product.original_price ?? product.price,
+      codePercent
+    );
+    return total + Math.max(0, Number(item.price) - codePrice) * item.quantity;
+  }, 0);
+  const cartPayable = Math.round((cartSubtotal - codeSavings) * 100) / 100;
+  const cartShippingCost = getServientregaShippingCost(cartPayable);
+  const cartTotal = cartPayable + cartShippingCost;
+  const missingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - cartPayable);
 
   const visible = useMemo(() => {
     const query = normalizeText(search);
@@ -991,6 +1011,9 @@ export default function Home() {
         </div>
       </section>
 
+      <NewsletterSection supabase={supabase} />
+      {!loading && !cartOpen && <NewsletterPopup supabase={supabase} />}
+
       <footer>
         <div className="brand footer-brand">
           <img
@@ -1086,7 +1109,7 @@ export default function Home() {
                 </span>
                 <progress
                   max={FREE_SHIPPING_THRESHOLD}
-                  value={Math.min(cartSubtotal, FREE_SHIPPING_THRESHOLD)}
+                  value={Math.min(cartPayable, FREE_SHIPPING_THRESHOLD)}
                   aria-label="Progreso hacia el envío gratis"
                 />
               </div>
@@ -1150,11 +1173,24 @@ export default function Home() {
 
             {cart.length > 0 && (
               <div className="cart-footer">
+                <DiscountCodeField {...discountCode} />
+                {codePercent > 0 && codeSavings === 0 && (
+                  <p className="discount-code-note">
+                    Tus productos ya tienen una oferta igual o mejor. Guarda el
+                    código para otra compra.
+                  </p>
+                )}
                 <div className="cart-totals">
                   <div>
                     <span>Subtotal</span>
                     <strong>${cartSubtotal.toFixed(2)}</strong>
                   </div>
+                  {codeSavings > 0 && (
+                    <div className="cart-code-savings">
+                      <span>Tu código ({codePercent}%)</span>
+                      <strong>−${codeSavings.toFixed(2)}</strong>
+                    </div>
+                  )}
                   <div>
                     <span>Envío Servientrega</span>
                     <strong>{formatShippingCost(cartShippingCost)}</strong>
