@@ -1911,14 +1911,24 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 }
 
 .catalog-filters { display: grid; gap: 14px; margin: 28px 0 30px; }
-.filter-group { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; }
-.filter-group > span { padding-top: 10px; color: var(--muted); font-size: 14px; font-weight: 750; }
-.filter-group .filters { margin: 0; padding-inline: 0; }
 
 @media (max-width: 760px) {
   .catalog-filters { gap: 12px; margin: 20px 0 22px; }
-  .filter-group { grid-template-columns: minmax(0, 1fr); gap: 7px; }
-  .filter-group > span { padding-top: 0; }
-  .filter-group .filters { padding: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .filter-group .filters button { flex: none; min-height: 42px; }
 }
+
+/* Category tiles */
+.category-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 18px 10px; }
+.category-tiles button { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 15px; font-weight: 750; line-height: 1.2; text-align: center; cursor: pointer; }
+.category-photo { display: grid; place-items: center; width: 92px; height: 92px; overflow: hidden; border: 3px solid transparent; border-radius: 50%; background: var(--lavender); color: var(--purple); font-size: 34px; font-weight: 900; transition: transform .18s, border-color .18s; }
+.category-photo img { width: 100%; height: 100%; object-fit: cover; }
+.category-tiles button:hover .category-photo { transform: translateY(-3px); }
+.category-tiles button.active { color: var(--purple); }
+.category-tiles button.active .category-photo { border-color: var(--purple); }
+.catalog-filters .filters { margin: 8px 0 0; padding-inline: 0; }
+
+@media (max-width: 760px) {
+  .category-tiles { display: flex; gap: 12px; margin-inline: -18px; padding: 4px 18px; overflow-x: auto; scrollbar-width: none; }
+  .category-tiles button { flex: 0 0 88px; font-size: 14px; }
+  .category-photo { width: 80px; height: 80px; }
+}
+@media (prefers-reduced-motion: reduce) { .category-photo { transition: none; } }

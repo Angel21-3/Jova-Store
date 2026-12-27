@@ -308,6 +308,9 @@ export default function Home() {
     return () => subscription.unsubscribe();
   }, [supabase]);
 
+  const categoriesWithProducts = categories.filter((category) =>
+    products.some((product) => product.category === category)
+  );
   const filterOptions = [
     "Todos",
     ...(products.some((product) => product.discount_percent)
@@ -742,37 +745,52 @@ export default function Home() {
         </div>
 
         <div className="catalog-filters">
-          {[
-            {
-              label: "Mostrar",
-              options: filterOptions,
-              selected: filter,
-              select: setFilter,
-            },
-            {
-              label: "Categorías",
-              options: [ALL_CATEGORIES, ...categories],
-              selected: categoryFilter,
-              select: setCategoryFilter,
-            },
-          ].map((group) => (
-            <div className="filter-group" key={group.label}>
-              <span aria-hidden="true">{group.label}</span>
-              <div className="filters" role="group" aria-label={group.label}>
-                {group.options.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    className={group.selected === option ? "active" : ""}
-                    aria-pressed={group.selected === option}
-                    onClick={() => group.select(option)}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+          <div
+            className="category-tiles"
+            role="group"
+            aria-label="Categorías"
+          >
+            {[ALL_CATEGORIES, ...categoriesWithProducts].map((category) => {
+              const photo =
+                category === ALL_CATEGORIES
+                  ? "/jova-logo.png"
+                  : products.find(
+                      (product) =>
+                        product.category === category && product.image_url
+                    )?.image_url;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  className={categoryFilter === category ? "active" : ""}
+                  aria-pressed={categoryFilter === category}
+                  onClick={() => setCategoryFilter(category)}
+                >
+                  <span className="category-photo" aria-hidden="true">
+                    {photo ? (
+                      <img src={photo} alt="" loading="lazy" />
+                    ) : (
+                      category.charAt(0)
+                    )}
+                  </span>
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+          <div className="filters" role="group" aria-label="Mostrar">
+            {filterOptions.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={filter === option ? "active" : ""}
+                aria-pressed={filter === option}
+                onClick={() => setFilter(option)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
         </div>
 
         {loading && (
