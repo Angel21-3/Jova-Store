@@ -2,6 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { getErrorMessage } from "../utils/error-message";
 
 // The database function discount_code_percent applies the same discount.
 const WELCOME_PERCENT = 10;
@@ -41,13 +42,7 @@ function NewsletterForm({ supabase }: { supabase: SupabaseClient }) {
     setSaving(false);
 
     if (error) {
-      console.error("No se pudo guardar la suscripción.", error);
-      setErrorMessage(
-        // P0001 is a rejection written for the customer in the database.
-        error.code === "P0001"
-          ? `${error.message}.`
-          : "No pudimos guardar tu correo. Inténtalo de nuevo."
-      );
+      setErrorMessage(`No pudimos guardar tu correo. ${getErrorMessage(error)}`);
       return;
     }
     rememberPopup();

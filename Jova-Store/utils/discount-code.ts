@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
+import { getErrorMessage } from "./error-message";
 
 const CODE_KEY = "jova-discount-code";
 
@@ -52,8 +53,7 @@ export function useDiscountCode(supabase: SupabaseClient, userEmail = "") {
           saveCode(null);
           setErrorMessage(error.message);
         } else {
-          console.error("No se pudo revisar el código.", error);
-          setErrorMessage("No pudimos revisar el código. Inténtalo de nuevo.");
+          setErrorMessage(`No pudimos revisar el código. ${getErrorMessage(error)}`);
         }
         return;
       }

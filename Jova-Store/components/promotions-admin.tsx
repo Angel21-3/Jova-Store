@@ -11,6 +11,7 @@ import {
 } from "../utils/promotions";
 import { normalizeText } from "../utils/text";
 import { TargetSelect } from "./target-select";
+import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
 
 type PromotionsAdminProps = {
   supabase: SupabaseClient;
@@ -57,7 +58,7 @@ export function PromotionsAdmin({
 
     if (error) {
       console.error(error);
-      setMessage(`No se pudieron cargar los descuentos: ${error.message}`);
+      setMessage(`No se pudieron cargar los descuentos. ${getErrorMessage(error)}`);
       return;
     }
     setPromotions((data ?? []) as Promotion[]);
@@ -116,8 +117,8 @@ export function PromotionsAdmin({
         imageUrl = (await uploadImage(newPhoto)).publicUrl;
       } catch (error) {
         setMessage(
-          `No se pudo subir la foto: ${
-            error instanceof Error ? error.message : "error desconocido"
+          `No se pudo subir la foto. ${
+            getErrorMessage(error)
           }`
         );
         setSaving(false);
@@ -145,7 +146,7 @@ export function PromotionsAdmin({
     if (error || !data?.length) {
       if (newPhoto && imageUrl) await removePhoto(supabase, imageUrl);
       setMessage(
-        `No se pudo guardar el descuento: ${error?.message ?? "sin permisos"}`
+        `No se pudo guardar el descuento. ${getErrorMessage(error, NO_PERMISSION)}`
       );
       return;
     }
@@ -167,7 +168,7 @@ export function PromotionsAdmin({
 
     if (error || !data?.length) {
       setMessage(
-        `No se pudo cambiar el descuento: ${error?.message ?? "sin permisos"}`
+        `No se pudo cambiar el descuento. ${getErrorMessage(error, NO_PERMISSION)}`
       );
       return;
     }
@@ -190,7 +191,7 @@ export function PromotionsAdmin({
 
     if (error || !data?.length) {
       setMessage(
-        `No se pudo eliminar el descuento: ${error?.message ?? "sin permisos"}`
+        `No se pudo eliminar el descuento. ${getErrorMessage(error, NO_PERMISSION)}`
       );
       return;
     }

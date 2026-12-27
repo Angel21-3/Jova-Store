@@ -2,6 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
+import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
 
 type Subscriber = {
   email: string;
@@ -31,7 +32,7 @@ export function SubscribersAdmin({ supabase }: { supabase: SupabaseClient }) {
 
       if (error) {
         console.error(error);
-        setMessage(`No se pudieron cargar los suscriptores: ${error.message}`);
+        setMessage(`No se pudieron cargar los suscriptores. ${getErrorMessage(error)}`);
         break;
       }
       loaded.push(...(data ?? []));
@@ -76,7 +77,7 @@ export function SubscribersAdmin({ supabase }: { supabase: SupabaseClient }) {
 
     if (error || !data?.length) {
       setMessage(
-        `No se pudo quitar el correo: ${error?.message ?? "sin permisos"}`
+        `No se pudo quitar el correo. ${getErrorMessage(error, NO_PERMISSION)}`
       );
       return;
     }

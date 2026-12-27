@@ -7,6 +7,7 @@ import { PromotionsAdmin } from "../../components/promotions-admin";
 import { PaymentAccountsAdmin } from "../../components/payment-accounts-admin";
 import { createClient } from "../../utils/supabase/client";
 import { removePhoto } from "../../utils/banners";
+import { getErrorMessage, NO_PERMISSION } from "../../utils/error-message";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
 import { formatShippingCost } from "../../utils/shipping";
@@ -220,7 +221,7 @@ export default function AdminPage() {
       .order("created_at", { ascending: false });
 
     if (error) {
-      setMessage(`No se pudieron cargar los pedidos: ${error.message}`);
+      setMessage(`No se pudieron cargar los pedidos. ${getErrorMessage(error)}`);
       return;
     }
 
@@ -258,7 +259,7 @@ export default function AdminPage() {
 
         if (receiptError) {
           setMessage(
-            `No se pudo abrir el comprobante del pedido ${order.id.slice(0, 8)}: ${receiptError.message}`
+            `No se pudo abrir el comprobante del pedido ${order.id.slice(0, 8)}. ${getErrorMessage(receiptError)}`
           );
           return order;
         }
@@ -300,7 +301,7 @@ export default function AdminPage() {
     );
 
     if (error && error.name !== "AuthSessionMissingError") {
-      setMessage(`No se pudo verificar la sesión: ${error.message}`);
+      setMessage(`No se pudo verificar la sesión. ${getErrorMessage(error)}`);
     } else if (data.user?.app_metadata.role === "admin") {
       setEmail(data.user.email ?? "");
       setAuthenticated(true);
@@ -357,7 +358,7 @@ export default function AdminPage() {
     });
 
     if (error) {
-      setMessage("Correo o contraseña incorrectos.");
+      setMessage(getErrorMessage(error));
       return;
     }
 
@@ -390,7 +391,7 @@ export default function AdminPage() {
     });
 
     if (error) {
-      setMessage(`No se pudo enviar el enlace: ${error.message}`);
+      setMessage(`No se pudo enviar el enlace. ${getErrorMessage(error)}`);
     } else {
       setMessage(
         "Si el correo está registrado, recibirás un enlace para cambiar la contraseña. Revisa también el correo no deseado."
@@ -424,7 +425,7 @@ export default function AdminPage() {
       if (error) {
         setOrderReviewMessage({
           orderId,
-          text: `No se pudo actualizar el pedido: ${error.message}`,
+          text: `No se pudo actualizar el pedido. ${getErrorMessage(error)}`,
         });
         return;
       }
@@ -452,12 +453,9 @@ export default function AdminPage() {
       });
       await loadData();
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "Error desconocido.";
-      console.error("No se pudo actualizar el pedido:", error);
       setOrderReviewMessage({
         orderId,
-        text: `No se pudo actualizar el pedido: ${errorMessage}`,
+        text: `No se pudo actualizar el pedido. ${getErrorMessage(error)}`,
       });
     } finally {
       setReviewingOrderId(null);
@@ -579,12 +577,9 @@ export default function AdminPage() {
       });
       await loadOrders();
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "Error desconocido.";
-      console.error("No se pudo actualizar el seguimiento:", error);
       setShippingUpdateMessage({
         orderId: order.id,
-        text: `No se pudo actualizar el seguimiento: ${errorMessage}`,
+        text: `No se pudo actualizar el seguimiento. ${getErrorMessage(error)}`,
       });
     } finally {
       setShippingOrderId(null);
@@ -636,14 +631,12 @@ export default function AdminPage() {
         .eq("id", item.id)
         .select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("falta el permiso en Supabase");
+      if (!data?.length) throw new Error(NO_PERMISSION);
     } catch (error) {
       console.error(error);
       if (photoUrl) await removePhoto(supabase, photoUrl);
       setMessage(
-        `No se pudo guardar la foto: ${
-          (error as { message?: string }).message ?? "error desconocido"
-        }`
+        `No se pudo guardar la foto. ${getErrorMessage(error)}`
       );
       setSaving(false);
       return;
@@ -678,7 +671,7 @@ export default function AdminPage() {
         .in("id", affectedIds);
 
       if (error) {
-        setMessage(`No se pudieron mover los productos: ${error.message}`);
+        setMessage(`No se pudieron mover los productos. ${getErrorMessage(error)}`);
         return;
       }
     }
@@ -700,7 +693,7 @@ export default function AdminPage() {
         restoreFailed = restoreError !== null;
       }
       setMessage(
-        `No se pudo eliminar la categoría: ${error?.message ?? "falta el permiso en Supabase"}.${
+        `No se pudo eliminar la categoría. ${getErrorMessage(error, NO_PERMISSION)}${
           restoreFailed ? ` Sus productos quedaron en ${FALLBACK_CATEGORY}.` : ""
         }`
       );
@@ -861,14 +854,7 @@ export default function AdminPage() {
         }
       }
 
-      const errorMessage =
-        error &&
-        typeof error === "object" &&
-        "message" in error
-          ? String(error.message)
-          : "Error desconocido";
-
-      setMessage(`No se pudo guardar: ${errorMessage}`);
+      setMessage(`No se pudo guardar. ${getErrorMessage(error)}`);
     } finally {
       setSaving(false);
     }

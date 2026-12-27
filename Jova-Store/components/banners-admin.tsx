@@ -9,6 +9,7 @@ import {
   type UploadPhoto,
 } from "../utils/banners";
 import { TargetSelect } from "./target-select";
+import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
 
 type BannersAdminProps = {
   supabase: SupabaseClient;
@@ -37,7 +38,7 @@ export function BannersAdmin({
 
     if (error) {
       console.error(error);
-      setMessage(`No se pudo cargar el carrusel: ${error.message}`);
+      setMessage(`No se pudo cargar el carrusel. ${getErrorMessage(error)}`);
       return;
     }
     setBanners((data ?? []) as Banner[]);
@@ -85,13 +86,13 @@ export function BannersAdmin({
         ? table.update(values).eq("id", editing.id).select("id")
         : table.insert(values).select("id"));
       if (error || !data?.length) {
-        throw new Error(error?.message ?? "sin permisos");
+        throw error ?? new Error(NO_PERMISSION);
       }
     } catch (error) {
       if (uploadedUrl) await removePhoto(supabase, uploadedUrl);
       setMessage(
-        `No se pudo guardar la foto: ${
-          error instanceof Error ? error.message : "error desconocido"
+        `No se pudo guardar la foto. ${
+          getErrorMessage(error)
         }`
       );
       setSaving(false);
@@ -116,7 +117,7 @@ export function BannersAdmin({
 
     if (error || !data?.length) {
       setMessage(
-        `No se pudo cambiar la foto: ${error?.message ?? "sin permisos"}`
+        `No se pudo cambiar la foto. ${getErrorMessage(error, NO_PERMISSION)}`
       );
       return;
     }
@@ -137,7 +138,7 @@ export function BannersAdmin({
 
     if (error || !data?.length) {
       setMessage(
-        `No se pudo eliminar la foto: ${error?.message ?? "sin permisos"}`
+        `No se pudo eliminar la foto. ${getErrorMessage(error, NO_PERMISSION)}`
       );
       return;
     }

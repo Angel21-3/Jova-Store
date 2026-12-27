@@ -5,7 +5,10 @@ import type { User } from "@supabase/supabase-js";
 import { CheckoutSection } from "../../components/checkout-section";
 import { SiteHeader } from "../../components/site-header";
 import { DiscountCodeField } from "../../components/discount-code-field";
+import { PasswordStrength } from "../../components/password-strength";
+import { checkPassword } from "../../utils/password-strength";
 import { notifyCartChange } from "../../utils/cart";
+import { getErrorMessage, getRetrySeconds } from "../../utils/error-message";
 import { useDiscountCode } from "../../utils/discount-code";
 import { applyPromotions, loadPromotions } from "../../utils/promotions";
 import { PaymentInstructions } from "../../components/payment-instructions";
@@ -89,7 +92,7 @@ function getAccountSectionFromUrl(): AccountSection {
 }
 
 const WHATSAPP = "593990343496";
-const RESEND_CONFIRMATION_COOLDOWN_SECONDS = 30;
+const RESEND_CONFIRMATION_COOLDOWN_SECONDS = 60;
 const ORDER_STATUS_LABELS: Record<string, string> = {
   pendiente: "Pendiente de aprobación",
   aprobado: "Aprobado",
@@ -112,7 +115,9 @@ export default function AccountPage() {
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
-  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
+  const [mode, setMode] = useState<
+    "login" | "register" | "forgot" | "confirm"
+  >("login");
   const [accountSection, setAccountSection] = useState<AccountSection>(
     getAccountSectionFromUrl
   );
@@ -167,7 +172,7 @@ export default function AccountPage() {
       .order("created_at", { ascending: false });
 
     if (error) {
-      setMessage(`No se pudo cargar el historial: ${error.message}`);
+      setMessage(`No se pudo cargar el historial. ${getErrorMessage(error)}`);
       return;
     }
 
@@ -180,7 +185,7 @@ export default function AccountPage() {
 
         if (receiptError) {
           setMessage(
-            `No se pudo abrir el comprobante del pedido ${order.id.slice(0, 8)}: ${receiptError.message}`
+            `No se pudo abrir el comprobante del pedido ${order.id.slice(0, 8)}. ${getErrorMessage(receiptError)}`
           );
           return order;
         }
@@ -199,7 +204,7 @@ export default function AccountPage() {
         .maybeSingle();
 
       if (error) {
-        setMessage(`No se pudo cargar tu perfil: ${error.message}`);
+        setMessage(`No se pudo cargar tu perfil. ${getErrorMessage(error)}`);
         return;
       }
 
@@ -252,7 +257,7 @@ export default function AccountPage() {
   const loadUser = useCallback(async () => {
     const { data, error } = await supabase.auth.getUser();
     if (error && error.name !== "AuthSessionMissingError") {
-      setMessage(`No se pudo verificar la sesión: ${error.message}`);
+      setMessage(`No se pudo verificar la sesión. ${getErrorMessage(error)}`);
       setLoading(false);
       return;
     }
@@ -283,6 +288,15 @@ export default function AccountPage() {
       } catch {
         window.localStorage.removeItem("jova-cart");
       }
+    }
+
+    // Supabase returns here with the error when an email link has expired.
+    const linkError = new URLSearchParams(window.location.hash.slice(1));
+    const linkErrorCode =
+      linkError.get("error_code") ??
+      new URLSearchParams(window.location.search).get("error_code");
+    if (linkErrorCode) {
+      setMessage(getErrorMessage({ code: linkErrorCode }));
     }
 
     void loadUser();
@@ -382,6 +396,9 @@ export default function AccountPage() {
     window.scrollTo(0, 0);
   }
 
+  // A password must not contain the customer's own name or email.
+  const personalData = [firstName, lastName, (userEmail || email).split("@")[0]];
+
   async function requestPasswordReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -392,7 +409,7 @@ export default function AccountPage() {
     });
 
     if (error) {
-      setMessage(`No se pudo enviar el correo: ${error.message}`);
+      setMessage(`No se pudo enviar el correo. ${getErrorMessage(error)}`);
     } else {
       setMessage(
         "Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña. Revisa también el correo no deseado."
@@ -403,6 +420,11 @@ export default function AccountPage() {
 
   async function updatePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const { problem } = checkPassword(newPassword, personalData);
+    if (problem) {
+      setMessage(problem);
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setMessage("Las contraseñas no coinciden.");
       return;
@@ -413,7 +435,7 @@ export default function AccountPage() {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
 
     if (error) {
-      setMessage(`No se pudo cambiar la contraseña: ${error.message}`);
+      setMessage(`No se pudo cambiar la contraseña. ${getErrorMessage(error)}`);
       setSaving(false);
       return;
     }
@@ -433,8 +455,21 @@ export default function AccountPage() {
     setSaving(false);
   }
 
+  function showConfirmation(confirmationEmail: string, cooldown: number) {
+    setPendingConfirmationEmail(confirmationEmail);
+    setResendCooldown(cooldown);
+    setMode("confirm");
+  }
+
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mode === "register") {
+      const { problem } = checkPassword(password, personalData);
+      if (problem) {
+        setMessage(problem);
+        return;
+      }
+    }
     setSaving(true);
     setMessage("");
 
@@ -455,11 +490,24 @@ export default function AccountPage() {
       });
 
       if (error) {
-        setMessage(`No se pudo crear la cuenta: ${error.message}`);
+        const seconds = getRetrySeconds(error);
+        if (seconds !== null) {
+          // The confirmation email was sent moments ago.
+          showConfirmation(email.trim(), seconds);
+        } else {
+          setMessage(`No se pudo crear la cuenta. ${getErrorMessage(error)}`);
+        }
+      } else if (data.user?.identities?.length === 0) {
+        // Supabase answers this way when the email already has an account.
+        setMode("login");
+        setMessage(
+          "Ya hay una cuenta con ese correo. Inicia sesión o cambia tu contraseña."
+        );
       } else if (data.user && !data.session) {
-        setPendingConfirmationEmail(data.user.email ?? email.trim());
-        setResendCooldown(RESEND_CONFIRMATION_COOLDOWN_SECONDS);
-        setMessage("Revisa tu correo y confirma la cuenta para continuar.");
+        showConfirmation(
+          data.user.email ?? email.trim(),
+          RESEND_CONFIRMATION_COOLDOWN_SECONDS
+        );
       } else {
         setPendingConfirmationEmail("");
         setUserEmail(data.user?.email ?? email);
@@ -477,8 +525,10 @@ export default function AccountPage() {
         password,
       });
 
-      if (error) {
-        setMessage("Correo o contraseña incorrectos.");
+      if (error?.code === "email_not_confirmed") {
+        showConfirmation(email.trim(), 0);
+      } else if (error) {
+        setMessage(getErrorMessage(error));
       } else {
         setUserEmail(data.user.email ?? email);
         await Promise.all([
@@ -497,7 +547,6 @@ export default function AccountPage() {
 
     setSaving(true);
     setMessage("");
-    setResendCooldown(RESEND_CONFIRMATION_COOLDOWN_SECONDS);
 
     const { error } = await supabase.auth.resend({
       type: "signup",
@@ -509,9 +558,12 @@ export default function AccountPage() {
       },
     });
 
+    setResendCooldown(
+      getRetrySeconds(error) ?? RESEND_CONFIRMATION_COOLDOWN_SECONDS
+    );
     setMessage(
       error
-        ? `No se pudo reenviar el correo: ${error.message}`
+        ? `No se pudo reenviar el correo. ${getErrorMessage(error)}`
         : "Correo de confirmación reenviado. Revisa tu bandeja de entrada y spam."
     );
     setSaving(false);
@@ -539,7 +591,7 @@ export default function AccountPage() {
       .upsert(profile, { onConflict: "user_id" });
 
     if (error) {
-      setMessage(`No se pudieron guardar tus datos: ${error.message}`);
+      setMessage(`No se pudieron guardar tus datos. ${getErrorMessage(error)}`);
       return false;
     }
     return true;
@@ -564,7 +616,7 @@ export default function AccountPage() {
     });
 
     if (error) {
-      setMessage(`No se pudo enviar el enlace: ${error.message}`);
+      setMessage(`No se pudo enviar el enlace. ${getErrorMessage(error)}`);
     } else {
       setMessage("Te enviamos un enlace para cambiar tu contraseña.");
     }
@@ -623,7 +675,7 @@ export default function AccountPage() {
 
       if (uploadError) {
         whatsappWindow?.close();
-        setMessage(`No se pudo subir el comprobante: ${uploadError.message}`);
+        setMessage(`No se pudo subir el comprobante. ${getErrorMessage(uploadError)}`);
         setSaving(false);
         return;
       }
@@ -649,18 +701,10 @@ export default function AccountPage() {
           .from("order-receipts")
           .remove([receiptPath]);
         if (cleanupError) {
-          setMessage(
-            `No se pudo guardar el pedido: ${error?.message ?? "respuesta vacía del servidor"}. No se pudo limpiar el archivo temporal: ${cleanupError.message}`
-          );
-          setSaving(false);
-          return;
+          console.error("No se pudo borrar el comprobante sin uso.", cleanupError);
         }
       }
-      setMessage(
-        `No se pudo guardar el pedido: ${
-          error?.message ?? "respuesta vacía del servidor"
-        }`
-      );
+      setMessage(`No se pudo guardar el pedido. ${getErrorMessage(error)}`);
       setSaving(false);
       return;
     }
@@ -671,8 +715,9 @@ export default function AccountPage() {
       .eq("id", orderId)
       .single();
     const orderNumberLookupError =
-      orderNumberError?.message ??
-      (!savedOrder ? "No se encontró el pedido para recuperar su número." : null);
+      !savedOrder || orderNumberError
+        ? "No pudimos mostrar su número ahora; lo verás en tu historial."
+        : null;
 
     const estimatedSubtotal = cart.reduce(
       (sum, item) => sum + Number(item.price) * item.quantity,
@@ -729,7 +774,7 @@ Dirección: ${address}`;
     const orderSavedMessage =
       `El pedido${orderReference} se guardó y está pendiente de verificación.` +
       (orderNumberLookupError
-        ? ` No se pudo consultar su número: ${orderNumberLookupError}`
+        ? ` ${orderNumberLookupError}`
         : "");
     setMessage(orderSavedMessage);
     await loadOrders();
@@ -761,7 +806,7 @@ Dirección: ${address}`;
   async function logout() {
     const { error } = await supabase.auth.signOut();
     if (error) {
-      setMessage(`No se pudo cerrar sesión: ${error.message}`);
+      setMessage(`No se pudo cerrar sesión. ${getErrorMessage(error)}`);
       return;
     }
     setUserEmail("");
@@ -799,10 +844,15 @@ Dirección: ${address}`;
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
                   autoComplete="new-password"
-                  minLength={8}
+                  aria-describedby="new-password-strength"
                   required
                 />
               </label>
+              <PasswordStrength
+                id="new-password-strength"
+                password={newPassword}
+                personalData={personalData}
+              />
               <label>
                 Confirma la nueva contraseña
                 <input
@@ -819,6 +869,60 @@ Dirección: ${address}`;
               </button>
             </form>
             {message && <p className="account-message">{message}</p>}
+          </div>
+        ) : !userEmail && mode === "confirm" ? (
+          <div className="account-card">
+            <p className="eyebrow">
+              <span className="brand-black">JOVA</span>{" "}
+              <span className="brand-purple">STORE</span>
+            </p>
+            <h1>Revisa tu correo</h1>
+            <p className="account-description">
+              Falta un paso para activar tu cuenta. Enviamos un enlace a{" "}
+              <strong>{pendingConfirmationEmail}</strong>.
+            </p>
+            <ol className="account-steps">
+              <li>Abre el correo de Jova Store. Si no lo ves, mira en spam.</li>
+              <li>Toca el enlace para confirmar tu cuenta.</li>
+              <li>Vuelve aquí e inicia sesión.</li>
+            </ol>
+            <button
+              className="account-submit"
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setMessage("");
+              }}
+            >
+              Ya confirmé, iniciar sesión
+            </button>
+            <button
+              className="account-switch"
+              type="button"
+              disabled={saving || resendCooldown > 0}
+              onClick={resendConfirmationEmail}
+            >
+              {saving
+                ? "Enviando correo..."
+                : resendCooldown > 0
+                  ? `Podrás reenviar el correo en ${resendCooldown}s`
+                  : "No me llegó, reenviar correo"}
+            </button>
+            <button
+              className="account-switch"
+              type="button"
+              onClick={() => {
+                setMode("register");
+                setMessage("");
+              }}
+            >
+              Escribí mal mi correo
+            </button>
+            {message && (
+              <p className="account-message" role="status">
+                {message}
+              </p>
+            )}
           </div>
         ) : !userEmail ? (
           <div className="account-card">
@@ -885,10 +989,19 @@ Dirección: ${address}`;
                     autoComplete={
                       mode === "login" ? "current-password" : "new-password"
                     }
-                    minLength={8}
+                    aria-describedby={
+                      mode === "register" ? "password-strength" : undefined
+                    }
                     required
                   />
                 </label>
+              )}
+              {mode === "register" && (
+                <PasswordStrength
+                  id="password-strength"
+                  password={password}
+                  personalData={personalData}
+                />
               )}
               <button className="account-submit" disabled={saving}>
                 {saving
@@ -913,23 +1026,6 @@ Dirección: ${address}`;
                 ¿Olvidaste tu contraseña?
               </button>
             )}
-            {mode === "register" &&
-              pendingConfirmationEmail.toLowerCase() ===
-                email.trim().toLowerCase() &&
-              pendingConfirmationEmail && (
-                <button
-                  className="account-switch"
-                  type="button"
-                  disabled={saving || resendCooldown > 0}
-                  onClick={resendConfirmationEmail}
-                >
-                  {saving
-                    ? "Enviando correo..."
-                    : resendCooldown > 0
-                      ? `Reenviar correo en ${resendCooldown}s`
-                      : "Reenviar correo de confirmación"}
-                </button>
-              )}
             <button
               className="account-switch"
               type="button"

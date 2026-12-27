@@ -7,6 +7,7 @@ import {
   PAYMENT_ACCOUNT_COLUMNS,
   type PaymentAccount,
 } from "../utils/payment-accounts";
+import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
 
 export function PaymentAccountsAdmin({ supabase }: { supabase: SupabaseClient }) {
   const [accounts, setAccounts] = useState<PaymentAccount[]>([]);
@@ -66,7 +67,7 @@ export function PaymentAccountsAdmin({ supabase }: { supabase: SupabaseClient })
 
     if (error || !data?.length) {
       setMessage(
-        `No se pudo guardar la cuenta: ${error?.message ?? "sin permisos"}`
+        `No se pudo guardar la cuenta. ${getErrorMessage(error, NO_PERMISSION)}`
       );
       return;
     }
@@ -87,7 +88,7 @@ export function PaymentAccountsAdmin({ supabase }: { supabase: SupabaseClient })
 
     if (error || !data?.length) {
       setMessage(
-        `No se pudo eliminar la cuenta: ${error?.message ?? "sin permisos"}`
+        `No se pudo eliminar la cuenta. ${getErrorMessage(error, NO_PERMISSION)}`
       );
       return;
     }

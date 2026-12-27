@@ -1995,3 +1995,19 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 .admin-category-upload { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 9px; background: var(--lavender); color: var(--purple-dark); font-size: 14px; font-weight: 750; cursor: pointer; }
 .admin-category-upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .admin-category-upload:focus-within { outline: 3px solid var(--purple); outline-offset: 2px; }
+
+.account-steps { display: grid; list-style: decimal; gap: 10px; margin: 20px 0 22px; padding-left: 22px; line-height: 1.5; }
+.account-steps li::marker { color: var(--purple); font-weight: 800; }
+.account-card > .account-submit { width: 100%; }
+.account-card .account-description strong { color: var(--ink); overflow-wrap: anywhere; }
+
+.password-strength { display: grid; gap: 8px; margin-top: -5px; font-size: 14px; }
+.password-strength-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.password-strength-bar i { height: 6px; border-radius: 3px; background: var(--line); }
+.password-strength[data-level="1"] .filled { background: #c0392b; }
+.password-strength[data-level="2"] .filled { background: #c98a00; }
+.password-strength[data-level="3"] .filled { background: #14794a; }
+.password-strength p { margin: 0; line-height: 1.45; }
+.password-strength ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; color: var(--muted); list-style: none; }
+.password-strength .met { color: #14794a; font-weight: 700; }
+.password-met { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
