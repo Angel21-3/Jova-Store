@@ -2011,3 +2011,44 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 .password-strength ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; color: var(--muted); list-style: none; }
 .password-strength .met { color: #14794a; font-weight: 700; }
 .password-met { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Sign-in, sign-up and password screens */
+.auth-card { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1fr); max-width: 940px; margin: 0 auto 30px; overflow: hidden; border-radius: 24px; background: white; box-shadow: 0 18px 50px rgb(53 21 79 / .14); }
+.auth-brand { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 28px; padding: 40px 34px; background: var(--purple); color: white; }
+.auth-mascot { display: grid; place-items: center; width: 210px; height: 210px; border-radius: 50%; background: var(--lavender); }
+.auth-mascot img { width: 160px; height: 178px; object-fit: contain; }
+.auth-brand-title { margin: 0 0 16px; font-size: 27px; font-weight: 850; letter-spacing: -.03em; line-height: 1.15; }
+.auth-brand ul { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; line-height: 1.4; }
+.auth-brand li { display: grid; grid-template-columns: 20px 1fr; gap: 9px; }
+.auth-brand li::before { content: "✓"; color: #ffd84d; font-weight: 900; }
+.auth-body { padding: 40px 42px; }
+.auth-body h1 { margin: 0; font-size: 34px; font-weight: 850; letter-spacing: -.035em; line-height: 1.1; }
+.auth-body .account-description { margin: 9px 0 0; }
+.auth-body .account-description strong { color: var(--ink); overflow-wrap: anywhere; }
+.auth-body .account-form { margin-top: 24px; }
+.auth-names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.auth-body .account-submit { width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: var(--purple); color: white; font-size: 16px; transition: background .15s; }
+.auth-body .account-submit:hover:not(:disabled) { background: var(--purple-dark); }
+.auth-body .account-switch { display: block; min-height: 44px; margin: 8px auto 0; }
+.auth-body :is(.account-submit, .account-switch, .auth-forgot, .auth-alternative button):focus-visible,
+.password-field button:focus-visible { outline: 3px solid #a98bc7; outline-offset: 2px; }
+.password-field { position: relative; display: block; }
+.password-field input { padding-right: 54px; }
+.password-field input::-ms-reveal { display: none; }
+.password-field button { position: absolute; top: 3px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; }
+.password-field button:hover { color: var(--purple); }
+.auth-forgot { justify-self: end; min-height: 32px; margin: -8px 0 -4px; padding: 0; border: 0; background: none; color: var(--purple); font-size: 14px; font-weight: 750; cursor: pointer; }
+.auth-forgot:hover, .auth-alternative button:hover { text-decoration: underline; }
+.auth-alternative { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 7px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); }
+.auth-alternative button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--purple); font-weight: 800; cursor: pointer; }
+.auth-message { margin: 18px 0 0; padding: 13px 15px; border-radius: 12px; background: var(--lavender); color: var(--purple-dark); font-weight: 700; line-height: 1.5; }
+@media (max-width: 760px) {
+  .auth-card { grid-template-columns: minmax(0, 1fr); border-radius: 20px; }
+  .auth-brand { flex-direction: row; justify-content: flex-start; gap: 16px; padding: 14px 22px; }
+  .auth-mascot { flex: none; width: 74px; height: 74px; }
+  .auth-mascot img { width: 56px; height: 63px; }
+  .auth-brand-title { margin: 0; font-size: 20px; }
+  .auth-brand ul { display: none; }
+  .auth-body { padding: 26px 22px; }
+  .auth-body h1 { font-size: 29px; }
+}

@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { CheckoutSection } from "../../components/checkout-section";
 import { SiteHeader } from "../../components/site-header";
 import { DiscountCodeField } from "../../components/discount-code-field";
+import { AuthCard, PasswordField } from "../../components/auth-card";
 import { PasswordStrength } from "../../components/password-strength";
 import { checkPassword } from "../../utils/password-strength";
 import { notifyCartChange } from "../../utils/cart";
@@ -827,60 +828,49 @@ Dirección: ${address}`;
         }`}
       >
         {passwordRecovery ? (
-          <div className="account-card">
-            <p className="eyebrow">
-              <span className="brand-black">JOVA</span>{" "}
-              <span className="brand-purple">STORE</span>
-            </p>
-            <h1>Cambia tu contraseña</h1>
-            <p className="account-description">
-              Elige una contraseña nueva para tu cuenta.
-            </p>
+          <AuthCard
+            title="Cambia tu contraseña"
+            description="Elige una contraseña nueva para tu cuenta."
+            message={message}
+          >
             <form className="account-form" onSubmit={updatePassword}>
-              <label>
-                Nueva contraseña
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                  autoComplete="new-password"
-                  aria-describedby="new-password-strength"
-                  required
-                />
-              </label>
+              <PasswordField
+                label="Nueva contraseña"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                autoComplete="new-password"
+                aria-describedby="new-password-strength"
+                required
+              />
               <PasswordStrength
                 id="new-password-strength"
                 password={newPassword}
                 personalData={personalData}
               />
-              <label>
-                Confirma la nueva contraseña
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                />
-              </label>
+              <PasswordField
+                label="Repite la nueva contraseña"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                autoComplete="new-password"
+                minLength={8}
+                required
+              />
               <button className="account-submit" disabled={saving}>
                 {saving ? "Guardando..." : "Guardar nueva contraseña"}
               </button>
             </form>
-            {message && <p className="account-message">{message}</p>}
-          </div>
+          </AuthCard>
         ) : !userEmail && mode === "confirm" ? (
-          <div className="account-card">
-            <p className="eyebrow">
-              <span className="brand-black">JOVA</span>{" "}
-              <span className="brand-purple">STORE</span>
-            </p>
-            <h1>Revisa tu correo</h1>
-            <p className="account-description">
-              Falta un paso para activar tu cuenta. Enviamos un enlace a{" "}
-              <strong>{pendingConfirmationEmail}</strong>.
-            </p>
+          <AuthCard
+            title="Revisa tu correo"
+            description={
+              <>
+                Falta un paso para activar tu cuenta. Enviamos un enlace a{" "}
+                <strong>{pendingConfirmationEmail}</strong>.
+              </>
+            }
+            message={message}
+          >
             <ol className="account-steps">
               <li>Abre el correo de Jova Store. Si no lo ves, mira en spam.</li>
               <li>Toca el enlace para confirmar tu cuenta.</li>
@@ -918,37 +908,32 @@ Dirección: ${address}`;
             >
               Escribí mal mi correo
             </button>
-            {message && (
-              <p className="account-message" role="status">
-                {message}
-              </p>
-            )}
-          </div>
+          </AuthCard>
         ) : !userEmail ? (
-          <div className="account-card">
-            <p className="eyebrow">
-              <span className="brand-black">JOVA</span>{" "}
-              <span className="brand-purple">STORE</span>
-            </p>
-            <h1>
-              {mode === "login"
-                ? "Inicia sesión"
+          <AuthCard
+            title={
+              mode === "login"
+                ? "¡Hola de nuevo!"
                 : mode === "register"
-                  ? "Crear cuenta"
-                  : "Recupera tu contraseña"}
-            </h1>
-            <p className="account-description">
-              {mode === "forgot"
-                ? "Te enviaremos un enlace para crear una contraseña nueva."
-                : "Guarda tus pedidos y consulta su estado desde tu cuenta."}
-            </p>
+                  ? "Crea tu cuenta"
+                  : "Recupera tu contraseña"
+            }
+            description={
+              mode === "login"
+                ? "Inicia sesión para ver tus pedidos."
+                : mode === "register"
+                  ? "Es gratis y toma menos de un minuto."
+                  : "Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva."
+            }
+            message={message}
+          >
 
             <form
               className="account-form"
               onSubmit={mode === "forgot" ? requestPasswordReset : authenticate}
             >
               {mode === "register" && (
-                <>
+                <div className="auth-names">
                   <label>
                     Nombre
                     <input
@@ -967,7 +952,7 @@ Dirección: ${address}`;
                       required
                     />
                   </label>
-                </>
+                </div>
               )}
               <label>
                 Correo electrónico
@@ -976,25 +961,24 @@ Dirección: ${address}`;
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   autoComplete="email"
+                  placeholder="tucorreo@gmail.com"
                   required
                 />
               </label>
               {mode !== "forgot" && (
-                <label>
-                  Contraseña
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete={
-                      mode === "login" ? "current-password" : "new-password"
-                    }
-                    aria-describedby={
-                      mode === "register" ? "password-strength" : undefined
-                    }
-                    required
-                  />
-                </label>
+                <PasswordField
+                  key={mode}
+                  label="Contraseña"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  aria-describedby={
+                    mode === "register" ? "password-strength" : undefined
+                  }
+                  required
+                />
               )}
               {mode === "register" && (
                 <PasswordStrength
@@ -1002,6 +986,18 @@ Dirección: ${address}`;
                   password={password}
                   personalData={personalData}
                 />
+              )}
+              {mode === "login" && (
+                <button
+                  className="auth-forgot"
+                  type="button"
+                  onClick={() => {
+                    setMode("forgot");
+                    setMessage("");
+                  }}
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
               )}
               <button className="account-submit" disabled={saving}>
                 {saving
@@ -1014,38 +1010,23 @@ Dirección: ${address}`;
               </button>
             </form>
 
-            {mode === "login" && (
+            <p className="auth-alternative">
+              {mode === "login"
+                ? "¿Aún no tienes cuenta?"
+                : mode === "register"
+                  ? "¿Ya tienes cuenta?"
+                  : "¿Ya la recordaste?"}
               <button
-                className="account-switch"
                 type="button"
                 onClick={() => {
-                  setMode("forgot");
+                  setMode(mode === "login" ? "register" : "login");
                   setMessage("");
                 }}
               >
-                ¿Olvidaste tu contraseña?
+                {mode === "login" ? "Crear cuenta" : "Iniciar sesión"}
               </button>
-            )}
-            <button
-              className="account-switch"
-              type="button"
-              onClick={() => {
-                setMode(mode === "register" ? "login" : "register");
-                setMessage("");
-              }}
-            >
-              {mode === "login"
-                ? "¿No tienes cuenta? Regístrate"
-                : mode === "register"
-                  ? "¿Ya tienes cuenta? Inicia sesión"
-                  : "Volver a iniciar sesión"}
-            </button>
-            {message && (
-              <p className="account-message" role="status">
-                {message}
-              </p>
-            )}
-          </div>
+            </p>
+          </AuthCard>
         ) : (
           <div
             className={
