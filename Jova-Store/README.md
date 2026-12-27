@@ -144,8 +144,8 @@ The existing `/cuenta` redirect URL must be allowlisted in Supabase.
 
 1. In **Authentication → Providers → Email**, enable **Confirm email**.
 2. In **Authentication → URL Configuration**, set the Site URL to
-   `https://jova-store-jova-store-3xgo.vercel.app` and add
-   `https://jova-store-jova-store-3xgo.vercel.app/cuenta` to **Redirect URLs**.
+   `https://www.jovastoreec.com` and add
+   `https://www.jovastoreec.com/cuenta**` to **Redirect URLs**.
    Authentication emails always return to this deployed store, including when
    registration is started from a local development server.
 3. Keep the **Confirm signup** and **Reset password** email templates enabled.
