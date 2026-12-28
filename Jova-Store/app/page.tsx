@@ -22,6 +22,7 @@ import {
   getServientregaShippingCost,
 } from "../utils/shipping";
 import { useAccountUser } from "../utils/account-user";
+import { orderByWhatsApp } from "../utils/whatsapp-order";
 import { type Announcement, loadAnnouncements } from "../utils/announcements";
 import { getProductCategories, isInCategory } from "../utils/categories";
 import { useDiscountCode } from "../utils/discount-code";
@@ -227,6 +228,8 @@ export default function Home() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState("");
+  const [orderingByWhatsApp, setOrderingByWhatsApp] = useState(false);
+  const [orderError, setOrderError] = useState("");
   const cartCloseRef = useRef<HTMLButtonElement>(null);
   const accountUser = useAccountUser(supabase);
   const discountCode = useDiscountCode(supabase, accountUser?.email);
@@ -431,6 +434,21 @@ export default function Home() {
 
   function removeFromCart(productId: string) {
     setCart((current) => current.filter((item) => item.id !== productId));
+  }
+
+  async function sendCartByWhatsApp() {
+    if (!accountUser) {
+      // The order is finished there after signing in.
+      window.location.assign("/cuenta?checkout=whatsapp");
+      return;
+    }
+
+    setOrderingByWhatsApp(true);
+    setOrderError("");
+    const error = await orderByWhatsApp(supabase, cart, discountCode);
+    if (error) setOrderError(error);
+    else setCart([]);
+    setOrderingByWhatsApp(false);
   }
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
@@ -1094,18 +1112,26 @@ export default function Home() {
                   codePercent={codePercent}
                   shippingCost={cartShippingCost}
                 />
-                <a
+                <a className="checkout" href="/cuenta?checkout=web">
+                  Comprar en la tienda
+                </a>
+                <button
                   className="checkout checkout-secondary"
-                  href="/cuenta?checkout=whatsapp"
+                  type="button"
+                  disabled={orderingByWhatsApp}
+                  onClick={() => void sendCartByWhatsApp()}
                 >
-                  Registrar y pedir por WhatsApp
-                </a>
-                <a
-                  className="checkout"
-                  href="/cuenta?checkout=web"
-                >
-                  Enviar pedido en la tienda
-                </a>
+                  <WhatsAppIcon />
+                  {orderingByWhatsApp ? "Creando pedido..." : "Pedir por WhatsApp"}
+                </button>
+                <small className="checkout-hint">
+                  Creamos tu pedido y nos envías tus datos por el chat.
+                </small>
+                {orderError && (
+                  <p className="checkout-error" role="alert">
+                    {orderError}
+                  </p>
+                )}
               </div>
             )}
           </aside>

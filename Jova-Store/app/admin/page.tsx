@@ -2,6 +2,10 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AnnouncementsAdmin } from "../../components/announcements-admin";
+import {
+  hasDeliveryDetails,
+  OrderCustomerForm,
+} from "../../components/order-customer-form";
 import { BannersAdmin } from "../../components/banners-admin";
 import { SubscribersAdmin } from "../../components/subscribers-admin";
 import { PromotionsAdmin } from "../../components/promotions-admin";
@@ -1637,6 +1641,16 @@ export default function AdminPage() {
                     </section>
                   </div>
 
+                  {order.source === "whatsapp" &&
+                    (order.status === "pendiente" ||
+                      order.status === "aprobado") && (
+                      <OrderCustomerForm
+                        supabase={supabase}
+                        order={order}
+                        onSaved={loadOrders}
+                      />
+                    )}
+
                   <div className="admin-order-footer">
                     <div className="admin-order-summary">
                       <div>
@@ -1679,7 +1693,9 @@ export default function AdminPage() {
                           </a>
                         ) : (
                           <span className="admin-receipt-missing">
-                            No se adjuntó comprobante
+                            {order.source === "whatsapp"
+                              ? "El comprobante llega por WhatsApp"
+                              : "No se adjuntó comprobante"}
                           </span>
                         )}
                         {order.status === "pendiente" && (
@@ -1690,7 +1706,9 @@ export default function AdminPage() {
                               onClick={() => {
                                 if (
                                   window.confirm(
-                                    "Confirma que verificaste la transferencia en tu banco. ¿Aprobar este pedido?"
+                                    hasDeliveryDetails(order)
+                                      ? "Confirma que verificaste la transferencia en tu banco. ¿Aprobar este pedido?"
+                                      : "Este pedido todavía no tiene los datos de envío. ¿Ya verificaste la transferencia y quieres aprobarlo así?"
                                   )
                                 ) {
                                   void reviewOrder(order.id, "aprobado");

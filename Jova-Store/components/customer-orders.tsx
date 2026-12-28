@@ -70,9 +70,16 @@ function CustomerOrder({ order, whatsapp }: { order: Order; whatsapp: string }) 
     0,
     SHIPPING_STEPS.findIndex(({ status }) => status === order.shipping_status)
   );
+  // The customer still has to send the details and the receipt in the chat.
+  const waitingForChat =
+    order.status === "pendiente" &&
+    order.source === "whatsapp" &&
+    !order.receipt_path;
   const delivered = stepIndex === SHIPPING_STEPS.length - 1;
   const whatsappUrl = `https://wa.me/${whatsapp}?text=${encodeURIComponent(
-    `Hola, tengo una consulta sobre mi pedido ${orderNumber}.`
+    waitingForChat
+      ? `Hola Jova Store, quiero completar mi pedido ${orderNumber}.`
+      : `Hola, tengo una consulta sobre mi pedido ${orderNumber}.`
   )}`;
 
   return (
@@ -89,7 +96,9 @@ function CustomerOrder({ order, whatsapp }: { order: Order; whatsapp: string }) 
           </p>
         </div>
         <span className={`customer-order-status ${order.status}`}>
-          {STATUS_LABELS[order.status] ?? order.status}
+          {waitingForChat
+            ? "Por confirmar"
+            : (STATUS_LABELS[order.status] ?? order.status)}
         </span>
       </header>
 
@@ -109,7 +118,9 @@ function CustomerOrder({ order, whatsapp }: { order: Order; whatsapp: string }) 
         <p className="customer-order-note">
           {order.status === "rechazado"
             ? "No pudimos aprobar el pago de este pedido. Escríbenos y lo revisamos contigo."
-            : "Estamos comprobando tu transferencia. Cuando la aprobemos, aquí verás el avance del envío."}
+            : waitingForChat
+              ? "Envíanos por WhatsApp tus datos de envío y la foto del comprobante. Cuando confirmemos tu pedido, aquí verás el avance del envío."
+              : "Estamos comprobando tu transferencia. Cuando la aprobemos, aquí verás el avance del envío."}
         </p>
       )}
 
@@ -175,7 +186,7 @@ function CustomerOrder({ order, whatsapp }: { order: Order; whatsapp: string }) 
           </a>
         )}
         <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
-          Consultar por WhatsApp
+          {waitingForChat ? "Completar por WhatsApp" : "Consultar por WhatsApp"}
         </a>
       </div>
     </article>

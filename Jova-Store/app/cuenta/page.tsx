@@ -25,6 +25,7 @@ import { PaymentInstructions } from "../../components/payment-instructions";
 import { createClient } from "../../utils/supabase/client";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
+import { orderByWhatsApp } from "../../utils/whatsapp-order";
 import {
   formatShippingCost,
   getServientregaShippingCost,
@@ -596,9 +597,24 @@ export default function AccountPage() {
     setSaving(false);
   }
 
+  async function submitWhatsAppOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (cart.length === 0) return;
+
+    setSaving(true);
+    setMessage("");
+    const error = await orderByWhatsApp(supabase, cart, discountCode);
+    if (error) {
+      setMessage(error);
+      setSaving(false);
+      return;
+    }
+    setCart([]);
+  }
+
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!checkoutChannel || cart.length === 0) return;
+    if (cart.length === 0) return;
     if (!receiptFile) {
       setMessage("Adjunta la foto del comprobante para confirmar tu pedido.");
       return;
@@ -607,21 +623,14 @@ export default function AccountPage() {
     setSaving(true);
     setMessage("");
 
-    const whatsappWindow =
-      checkoutChannel === "whatsapp"
-        ? window.open("about:blank", "_blank")
-        : null;
-
     const profileSaved = await saveProfile();
     if (!profileSaved) {
-      whatsappWindow?.close();
       setSaving(false);
       return;
     }
 
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (userError || !userData.user) {
-      whatsappWindow?.close();
       setMessage("Inicia sesión nuevamente para guardar el comprobante.");
       setSaving(false);
       return;
@@ -634,7 +643,6 @@ export default function AccountPage() {
     };
     const extension = extensionByType[receiptFile.type];
     if (!extension) {
-      whatsappWindow?.close();
       setMessage("El comprobante debe ser JPG, PNG o WebP.");
       setSaving(false);
       return;
@@ -649,7 +657,6 @@ export default function AccountPage() {
       });
 
     if (uploadError) {
-      whatsappWindow?.close();
       setMessage(`No se pudo subir el comprobante. ${getErrorMessage(uploadError)}`);
       setSaving(false);
       return;
@@ -662,14 +669,13 @@ export default function AccountPage() {
           product_id: item.id,
           quantity: item.quantity,
         })),
-        p_channel: checkoutChannel,
+        p_channel: "web",
         p_receipt_path: receiptPath,
         p_discount_code: discountCode.discount?.code ?? null,
       }
     );
 
     if (error || !orderId) {
-      whatsappWindow?.close();
       const { error: cleanupError } = await supabase.storage
         .from("order-receipts")
         .remove([receiptPath]);
@@ -705,26 +711,6 @@ export default function AccountPage() {
     const orderNumber = savedOrder
       ? formatOrderNumber(savedOrder.order_sequence)
       : null;
-    const whatsappMessage = `Hola Jova Store, registré el pedido ${
-      orderNumber ?? "confirmado"
-    }.
-
-${cart
-  .map(
-    (item) =>
-      `• ${item.name} x${item.quantity} - $${(
-        Number(item.price) * item.quantity
-      ).toFixed(2)}`
-  )
-  .join("\n")}
-
-Subtotal: $${subtotal.toFixed(2)}
-Envío Servientrega: ${formatShippingCost(shippingCost)}
-Total: $${total.toFixed(2)}
-Cliente: ${firstName} ${lastName}
-Teléfono: ${phone}
-Ciudad: ${city}
-Dirección: ${address}`;
 
     setOrderConfirmation({
       orderNumber,
@@ -749,18 +735,6 @@ Dirección: ${address}`;
         : "");
     setMessage(orderSavedMessage);
     await loadOrders();
-
-    if (checkoutChannel === "whatsapp") {
-      const whatsappUrl = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
-        whatsappMessage
-      )}`;
-      if (whatsappWindow) {
-        whatsappWindow.location.href = whatsappUrl;
-      } else {
-        window.location.assign(whatsappUrl);
-      }
-      setMessage(`${orderSavedMessage} Continúa por WhatsApp.`);
-    }
     setSaving(false);
   }
 
@@ -903,7 +877,9 @@ Dirección: ${address}`;
             }
             description={
               mode === "login"
-                ? "Inicia sesión para ver tus pedidos."
+                ? checkoutChannel === "whatsapp"
+                  ? "Inicia sesión para crear tu pedido y enviarlo por WhatsApp."
+                  : "Inicia sesión para ver tus pedidos."
                 : mode === "register"
                   ? subscribedEmail
                     ? (
@@ -1105,8 +1081,12 @@ Dirección: ${address}`;
                   {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                   <a href="/#carrito">Carrito</a>
                 </li>
-                <li aria-current="step">Datos y pago</li>
-                <li>Confirmación</li>
+                <li aria-current="step">
+                  {checkoutChannel === "whatsapp" ? "Tu pedido" : "Datos y pago"}
+                </li>
+                <li>
+                  {checkoutChannel === "whatsapp" ? "WhatsApp" : "Confirmación"}
+                </li>
               </ol>
               <section className="account-card order-checkout">
                 <p className="eyebrow">
@@ -1114,16 +1094,31 @@ Dirección: ${address}`;
                     ? "PEDIDO POR WHATSAPP"
                     : "PEDIDO EN LA TIENDA"}
                 </p>
-                <h2>Confirma tus datos</h2>
+                <h2>
+                  {checkoutChannel === "whatsapp"
+                    ? "Revisa tu pedido"
+                    : "Confirma tus datos"}
+                </h2>
                 <p className="account-description">
-                  El pedido quedará pendiente hasta que Jova Store lo apruebe.
+                  {checkoutChannel === "whatsapp"
+                    ? "Creamos tu pedido y abrimos el chat. Ahí nos envías tus datos de envío y el comprobante."
+                    : "El pedido quedará pendiente hasta que Jova Store lo apruebe."}
                 </p>
                 {cart.length === 0 ? (
                   <p className="account-message">
                     Tu carrito está vacío. Vuelve a la tienda para agregar productos.
                   </p>
                 ) : (
-                  <form className="account-form" onSubmit={submitOrder}>
+                  <form
+                    className="account-form"
+                    onSubmit={
+                      checkoutChannel === "whatsapp"
+                        ? submitWhatsAppOrder
+                        : submitOrder
+                    }
+                  >
+                    {checkoutChannel === "web" && (
+                    <>
                     <CheckoutSection
                       icon="person"
                       title="¿Quién recibe el pedido?"
@@ -1210,6 +1205,8 @@ Dirección: ${address}`;
                         </label>
                       </div>
                     </CheckoutSection>
+                    </>
+                    )}
                     <CheckoutSection icon="order" title="Resumen del pedido">
                       <ul className="checkout-items">
                         {cart.map((item) => (
@@ -1245,6 +1242,8 @@ Dirección: ${address}`;
                         shippingCost={cartShippingCost}
                       />
                     </CheckoutSection>
+                    {checkoutChannel === "web" && (
+                    <>
                     <PaymentInstructions supabase={supabase} total={cartTotal} />
                     <label className="receipt-upload">
                       Adjunta la foto de tu comprobante (obligatorio)
@@ -1282,11 +1281,13 @@ Dirección: ${address}`;
                         </small>
                       )}
                     </label>
+                    </>
+                    )}
                     <button className="account-submit" disabled={saving}>
                       {saving
-                        ? "Guardando pedido..."
+                        ? "Creando pedido..."
                         : checkoutChannel === "whatsapp"
-                          ? "Confirmar y continuar por WhatsApp"
+                          ? "Crear pedido y abrir WhatsApp"
                           : "Confirmar pedido"}
                     </button>
                   </form>

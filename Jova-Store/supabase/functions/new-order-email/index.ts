@@ -23,6 +23,7 @@ type Order = {
   customer_name: string | null;
   customer_phone: string | null;
   receipt_path: string | null;
+  source: string;
 };
 
 const RECEIPT_EXTENSIONS: Record<string, string> = {
@@ -62,16 +63,19 @@ function newOrderEmailHtml(
   items: OrderItem[],
   hasPhoto: boolean
 ) {
+  const fromChat = order.source === "whatsapp" && !order.receipt_path;
   const receipt = hasPhoto
     ? "<p><strong>Comprobante de pago:</strong></p>" +
       '<img src="cid:comprobante" alt="Foto del comprobante de pago" style="display:block;width:100%;max-width:420px;height:auto;border:1px solid #e5ddec;border-radius:9px">' +
       "<p>Revisa en tu banco que el dinero haya llegado antes de aprobar el pedido.</p>"
-    : `<p><strong>Comprobante de pago:</strong> ${
+    : fromChat
+      ? `<p style="padding:14px 16px;border-radius:10px;background:#e9dff4"><strong>Pedido por WhatsApp.</strong> El cliente te enviará sus datos y el comprobante en el chat. Busca el pedido ${orderNumber}, completa los datos en el panel y confírmalo.</p>`
+      : `<p><strong>Comprobante de pago:</strong> ${
         order.receipt_path ? "ábrelo desde el panel" : "no lo envió"
       }</p>`;
   return (
     '<div style="font-family:Arial,sans-serif;color:#17131d;line-height:1.6;max-width:560px">' +
-    `<h2 style="color:#4b2377">Nuevo pedido ${orderNumber}</h2>` +
+    `<h2 style="color:#4b2377">Nuevo pedido ${orderNumber}${fromChat ? " por WhatsApp" : ""}</h2>` +
     `<p><strong>Cliente:</strong> ${escapeHtml(order.customer_name ?? "Sin nombre")}<br>` +
     `<strong>Teléfono:</strong> ${escapeHtml(order.customer_phone ?? "Sin teléfono")}</p>` +
     orderItemsHtml(items) +
@@ -115,7 +119,7 @@ Deno.serve(async (request) => {
     .is("admin_notified_at", null)
     .gte("created_at", oneDayAgo)
     .select(
-      "order_sequence,total,shipping_cost,customer_name,customer_phone,receipt_path"
+      "order_sequence,total,shipping_cost,customer_name,customer_phone,receipt_path,source"
     )
     .maybeSingle();
   if (orderError) {

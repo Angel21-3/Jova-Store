@@ -2083,3 +2083,14 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 .floating-wa:hover { background: #1fbe5a; transform: scale(1.06); }
 .floating-wa .whatsapp-icon { width: 32px; height: 32px; }
 @media (max-width: 520px) { .nav-cta { display: none; } .floating-wa { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 56px; height: 56px; } }
+
+/* WhatsApp orders */
+.cart-footer .checkout-secondary { width: 100%; display: flex; align-items: center; justify-content: center; gap: 9px; margin: 12px 0 0; cursor: pointer; font: inherit; font-weight: 850; }
+.cart-footer .checkout-secondary:disabled { cursor: wait; opacity: .7; }
+.cart-footer .checkout-secondary svg { width: 20px; height: 20px; }
+.checkout-hint { display: block; margin-top: 9px; color: var(--muted); font-size: 12px; text-align: center; }
+.checkout-error { margin: 10px 0 0; color: #8b2020; font-size: 13px; line-height: 1.45; }
+details.admin-shipping-form { display: block; margin-top: 18px; }
+details.admin-shipping-form summary { cursor: pointer; font-size: 15px; font-weight: 800; }
+details.admin-shipping-form form { display: grid; gap: 14px; margin-top: 14px; }
+details.admin-shipping-form p { margin: 0; font-size: 13px; }

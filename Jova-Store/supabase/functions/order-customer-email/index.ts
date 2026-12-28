@@ -35,6 +35,10 @@ type Message = {
   url: (orderNumber: string) => string;
 };
 
+function whatsappUrl(text: string) {
+  return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+}
+
 /** Other statuses do not send an email. */
 const MESSAGES: Record<string, Message> = {
   pendiente: {
@@ -43,6 +47,15 @@ const MESSAGES: Record<string, Message> = {
     note: "<strong>¿Qué sigue?</strong> Vamos a verificar tu pago. Te avisaremos por correo cuando tu pedido esté confirmado.",
     button: "Ver mi pedido",
     url: () => ORDERS_URL,
+  },
+  // WhatsApp order without details or receipt yet.
+  pendiente_whatsapp: {
+    subject: (orderNumber) => `Recibimos tu pedido ${orderNumber}`,
+    intro: "¡Gracias por tu pedido! Ya separamos tus productos.",
+    note: "<strong>¿Qué falta?</strong> Envíanos por WhatsApp tus datos de envío y la foto de tu comprobante. Te avisaremos por correo cuando tu pedido esté confirmado.",
+    button: "Completar por WhatsApp",
+    url: (orderNumber) =>
+      whatsappUrl(`Hola Jova Store, quiero completar mi pedido ${orderNumber}.`),
   },
   aprobado: {
     subject: (orderNumber) => `Tu pedido ${orderNumber} está confirmado`,
@@ -58,9 +71,9 @@ const MESSAGES: Record<string, Message> = {
     note: "<strong>¿Ya hiciste la transferencia?</strong> Escríbenos por WhatsApp con tu comprobante y lo revisamos contigo.",
     button: "Escribir por WhatsApp",
     url: (orderNumber) =>
-      `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
+      whatsappUrl(
         `Hola Jova Store, quiero consultar por mi pedido ${orderNumber}, que fue cancelado.`
-      )}`,
+      ),
   },
 };
 
@@ -110,7 +123,7 @@ Deno.serve(async (request) => {
 
   const { data: current, error: statusError } = await supabase
     .from("orders")
-    .select("status")
+    .select("status,source,receipt_path")
     .eq("id", orderId)
     .maybeSingle();
   if (statusError) {
@@ -118,7 +131,15 @@ Deno.serve(async (request) => {
     return Response.json({ error: "No se pudo leer el pedido." }, { status: 500 });
   }
   const status = current?.status ?? "";
-  const message = Object.hasOwn(MESSAGES, status) ? MESSAGES[status] : null;
+  const messageKey =
+    status === "pendiente" &&
+    current?.source === "whatsapp" &&
+    !current.receipt_path
+      ? "pendiente_whatsapp"
+      : status;
+  const message = Object.hasOwn(MESSAGES, messageKey)
+    ? MESSAGES[messageKey]
+    : null;
   if (!message) return Response.json({ sent: false });
 
   // Claiming the status in one update prevents duplicate emails.
