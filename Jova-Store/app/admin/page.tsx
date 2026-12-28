@@ -57,7 +57,7 @@ const ADMIN_SECTIONS = {
   proformas: {
     label: "Proformas",
     description:
-      "Cotiza productos bajo pedido, anota los abonos y descarga la proforma en PDF.",
+      "Cotiza productos bajo pedido, anota los abonos y descarga la proforma en imagen.",
   },
   productos: {
     label: "Productos",

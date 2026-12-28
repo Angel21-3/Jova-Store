@@ -2121,3 +2121,7 @@ details.admin-shipping-form p { margin: 0; font-size: 13px; }
 .quote-number { justify-self: start; padding: 3px 9px; border-radius: 7px; background: var(--lavender); color: var(--purple-dark); font-size: 13px; }
 .quote-search { display: grid; gap: 7px; margin-bottom: 18px; font-size: 14px; font-weight: 750; }
 .quote-search input { width: 100%; min-height: 48px; padding: 0 15px; border: 1.5px solid #d3c7de; border-radius: 12px; background: white; font-size: 16px; font-weight: 400; }
+.quote-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-width: 420px; margin-bottom: 18px; padding: 5px; border-radius: 14px; background: var(--lavender); }
+.quote-tabs button { min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--purple-dark); font-weight: 750; cursor: pointer; }
+.quote-tabs button[aria-pressed="true"] { background: var(--purple-dark); color: white; }
+.quote-tabs b { margin-left: 4px; }

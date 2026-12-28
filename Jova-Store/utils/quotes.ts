@@ -51,6 +51,12 @@ export function getQuoteTotals(quote: QuoteAmounts) {
   };
 }
 
+/** A quote without prices yet is still pending. */
+export function isQuotePaid(quote: QuoteAmounts) {
+  const { total, balance } = getQuoteTotals(quote);
+  return total > 0 && balance === 0;
+}
+
 export function formatQuoteNumber(quoteNumber: number) {
   return `PF${String(quoteNumber).padStart(4, "0")}`;
 }

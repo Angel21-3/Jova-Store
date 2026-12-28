@@ -3,13 +3,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
-import { downloadQuotePdf } from "../utils/quote-pdf";
+import { downloadQuoteImage } from "../utils/quote-image";
 import {
   formatMoney,
   formatQuoteDate,
   formatQuoteNumber,
   getQuoteTotals,
   getToday,
+  isQuotePaid,
   matchesQuote,
   type Quote,
   QUOTE_COLUMNS,
@@ -119,6 +120,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [search, setSearch] = useState("");
+  const [showPaid, setShowPaid] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -187,10 +189,10 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
 
   async function download(quote: Quote) {
     try {
-      await downloadQuotePdf(quote);
+      await downloadQuoteImage(quote);
       return true;
     } catch (error) {
-      setMessage(`No se pudo crear el PDF. ${getErrorMessage(error)}`);
+      setMessage(`No se pudo crear la imagen. ${getErrorMessage(error)}`);
       return false;
     }
   }
@@ -218,7 +220,12 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
 
     const saved = data[0] as Quote;
     openDraft(null);
-    setMessage(`Proforma ${formatQuoteNumber(saved.quote_number)} guardada.`);
+    const paid = isQuotePaid(saved);
+    // Show the section where the quote is now.
+    setShowPaid(paid);
+    setMessage(
+      `Proforma ${formatQuoteNumber(saved.quote_number)} guardada${paid ? " en Pagadas" : ""}.`
+    );
     if (downloads) await download(saved);
     await loadAll();
     setSaving(false);
@@ -252,7 +259,10 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   );
 
   if (!draft) {
-    const visibleQuotes = quotes.filter((quote) => matchesQuote(quote, search));
+    const foundQuotes = quotes.filter((quote) => matchesQuote(quote, search));
+    const paidQuotes = foundQuotes.filter(isQuotePaid);
+    const pendingQuotes = foundQuotes.filter((quote) => !isQuotePaid(quote));
+    const visibleQuotes = showPaid ? paidQuotes : pendingQuotes;
     return (
       <div className="admin-accounts">
         {notice}
@@ -277,12 +287,39 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
             />
           </label>
         )}
+        {quotes.length > 0 && (
+          <div className="quote-tabs" role="group" aria-label="Estado de las proformas">
+            <button
+              type="button"
+              aria-pressed={!showPaid}
+              onClick={() => setShowPaid(false)}
+            >
+              Pendientes <b>{pendingQuotes.length}</b>
+            </button>
+            <button
+              type="button"
+              aria-pressed={showPaid}
+              onClick={() => setShowPaid(true)}
+            >
+              Pagadas <b>{paidQuotes.length}</b>
+            </button>
+          </div>
+        )}
         {quotes.length > 0 && visibleQuotes.length === 0 && (
-          <p role="status">No hay proformas con ese nombre o número.</p>
+          <p role="status">
+            {foundQuotes.length > 0 && search.trim()
+              ? `Lo que buscas está en ${showPaid ? "Pendientes" : "Pagadas"}.`
+              : search.trim()
+                ? "No hay proformas con ese nombre o número."
+                : showPaid
+                  ? "Todavía no hay proformas pagadas."
+                  : "No hay proformas pendientes de pago."}
+          </p>
         )}
         <ul className="admin-promo-list">
           {visibleQuotes.map((quote) => {
             const { total, balance } = getQuoteTotals(quote);
+            const paid = isQuotePaid(quote);
             return (
               <li key={quote.id}>
                 <div className="admin-promo-info">
@@ -294,8 +331,8 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
                     {formatQuoteDate(quote.quote_date)} · Total{" "}
                     {formatMoney(total)}
                   </span>
-                  <span className={balance > 0 ? "quote-pending" : "quote-paid"}>
-                    {balance > 0 ? `Debe ${formatMoney(balance)}` : "Pagada"}
+                  <span className={paid ? "quote-paid" : "quote-pending"}>
+                    {paid ? "Pagada" : `Debe ${formatMoney(balance)}`}
                   </span>
                 </div>
                 <div className="admin-account-actions">
@@ -552,7 +589,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
         </dl>
 
         <button className="account-submit" value="download" disabled={saving}>
-          {saving ? "Guardando..." : "Guardar y descargar"}
+          {saving ? "Guardando..." : "Guardar y descargar imagen"}
         </button>
         <button className="quote-add" value="save" disabled={saving}>
           Solo guardar
