@@ -2,8 +2,8 @@
 // 20261227000000_notify_new_orders.sql calls it, so it has no user session.
 // It is safe without one: it only accepts an order id, always writes to the
 // store's own inbox, and sends at most one email per recent order.
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { sendSmtpEmail } from "../_shared/smtp.ts";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { type InlineImage, sendSmtpEmail } from "../_shared/smtp.ts";
 
 const ADMIN_URL = "https://www.jovastoreec.com/admin#pedidos";
 const UUID_PATTERN =
@@ -16,6 +16,12 @@ type Order = {
   customer_name: string | null;
   customer_phone: string | null;
   receipt_path: string | null;
+};
+
+const RECEIPT_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
 };
 
 type OrderItem = { product_name: string; quantity: number; subtotal: number };
@@ -32,7 +38,44 @@ function money(value: number | null) {
   return `$${Number(value ?? 0).toFixed(2)}`;
 }
 
-function newOrderEmailHtml(orderNumber: string, order: Order, items: OrderItem[]) {
+/** Photo of the payment receipt. Without it, the email is still sent. */
+async function loadReceipt(
+  supabase: SupabaseClient,
+  receiptPath: string | null,
+  orderNumber: string
+): Promise<InlineImage | undefined> {
+  if (!receiptPath) return undefined;
+
+  const { data, error } = await supabase.storage
+    .from("order-receipts")
+    .download(receiptPath);
+  const extension = data && RECEIPT_EXTENSIONS[data.type];
+  if (error || !extension) {
+    console.error("No se pudo leer el comprobante:", error?.message ?? data?.type);
+    return undefined;
+  }
+
+  return {
+    contentId: "comprobante",
+    contentType: data.type,
+    fileName: `comprobante-${orderNumber}.${extension}`,
+    bytes: new Uint8Array(await data.arrayBuffer()),
+  };
+}
+
+function newOrderEmailHtml(
+  orderNumber: string,
+  order: Order,
+  items: OrderItem[],
+  hasPhoto: boolean
+) {
+  const receipt = hasPhoto
+    ? "<p><strong>Comprobante de pago:</strong></p>" +
+      '<img src="cid:comprobante" alt="Foto del comprobante de pago" style="display:block;width:100%;max-width:420px;height:auto;border:1px solid #e5ddec;border-radius:9px">' +
+      "<p>Revisa en tu banco que el dinero haya llegado antes de aprobar el pedido.</p>"
+    : `<p><strong>Comprobante de pago:</strong> ${
+        order.receipt_path ? "ábrelo desde el panel" : "no lo envió"
+      }</p>`;
   const rows = items
     .map(
       (item) =>
@@ -47,11 +90,11 @@ function newOrderEmailHtml(orderNumber: string, order: Order, items: OrderItem[]
     '<div style="font-family:Arial,sans-serif;color:#17131d;line-height:1.6;max-width:560px">' +
     `<h2 style="color:#4b2377">Nuevo pedido ${orderNumber}</h2>` +
     `<p><strong>Cliente:</strong> ${escapeHtml(order.customer_name ?? "Sin nombre")}<br>` +
-    `<strong>Teléfono:</strong> ${escapeHtml(order.customer_phone ?? "Sin teléfono")}<br>` +
-    `<strong>Comprobante:</strong> ${order.receipt_path ? "adjuntado" : "todavía no lo envió"}</p>` +
+    `<strong>Teléfono:</strong> ${escapeHtml(order.customer_phone ?? "Sin teléfono")}</p>` +
     `<table role="presentation" style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table>` +
     `<p>Envío: ${money(order.shipping_cost)}<br>` +
     `<strong style="font-size:18px">Total: ${money(order.total)}</strong></p>` +
+    receipt +
     `<p><a href="${ADMIN_URL}" style="display:inline-block;padding:12px 18px;border-radius:9px;background:#4b2377;color:#ffffff;text-decoration:none">Ver en el panel</a></p></div>`
   );
 }
@@ -106,10 +149,12 @@ Deno.serve(async (request) => {
     if (itemsError) throw new Error(itemsError.message);
 
     const orderNumber = `JV${String(order.order_sequence).padStart(4, "0")}`;
+    const image = await loadReceipt(supabase, order.receipt_path, orderNumber);
     await sendSmtpEmail({
       recipient,
       subject: `Nuevo pedido ${orderNumber}: ${money(order.total)}`,
-      html: newOrderEmailHtml(orderNumber, order, items ?? []),
+      html: newOrderEmailHtml(orderNumber, order, items ?? [], Boolean(image)),
+      image,
     });
   } catch (error) {
     console.error(

@@ -364,6 +364,7 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 }
 .account-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 15px;
   margin-top: 20px;
 }
@@ -1761,7 +1762,7 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 .newsletter-logo { display: block; width: 132px; height: 132px; margin: -10px auto 12px; border-radius: 50%; object-fit: cover; }
 
 /* Discount code */
-.discount-code { display: grid; gap: 8px; margin-bottom: 14px; }
+.discount-code { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 14px; }
 .discount-code label { font-size: 14px; font-weight: 750; }
 .discount-code > div { display: flex; gap: 8px; }
 .discount-code input { flex: 1; width: auto; min-width: 0; min-height: 46px; padding: 0 14px; border: 1.5px solid #d3c7de; border-radius: 10px; background: white; font-size: 16px; text-transform: uppercase; }
@@ -2005,7 +2006,7 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 @keyframes order-success-dot { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 
 /* Messages at the top of the store */
-.announcement-bar { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 58px; padding: 7px 16px; background: linear-gradient(90deg, var(--purple-dark), #5d2f91, var(--purple-dark)); color: white; }
+.announcement-bar { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 58px; padding: 7px 16px; background: linear-gradient(90deg, var(--purple-dark), #5d2f91, var(--purple-dark)); color: white; }
 .announcement-bar ul { display: grid; flex: 0 1 880px; margin: 0; padding: 0; list-style: none; }
 .announcement-bar li { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; visibility: hidden; opacity: 0; transform: translateY(8px); }
 /* Only the new one is animated: two texts never overlap. */
@@ -2017,6 +2018,8 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 .announcement-button { flex: none; display: inline-flex; align-items: center; min-height: 36px; margin-left: 6px; padding: 0 16px; border-radius: 999px; background: #ffd84d; color: var(--ink); font-size: 13px; font-weight: 800; }
 .announcement-button:hover { background: white; }
 .announcement-bar > button { flex: none; width: 36px; height: 44px; padding: 0 0 4px; border: 0; background: none; color: white; font-size: 26px; line-height: 1; cursor: pointer; }
+.announcement-bar p button { min-height: 30px; padding: 0; border: 0; background: none; color: #ffd84d; font: inherit; font-size: 13px; font-weight: 800; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.announcement-more { position: absolute; z-index: 40; top: calc(100% + 8px); left: 50%; width: min(460px, calc(100vw - 32px)); padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: 0 12px 32px #24133433; color: var(--ink); font-size: 15px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; transform: translateX(-50%); }
 .announcement-bar :is(a, button):focus-visible { outline-color: white; }
 @media (max-width: 620px) {
   .announcement-bar { gap: 0; padding: 7px 4px; }

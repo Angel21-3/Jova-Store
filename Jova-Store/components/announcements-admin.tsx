@@ -4,7 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import {
   type Announcement,
-  ANNOUNCEMENT_COLUMNS,
   ANNOUNCEMENT_ICONS,
   type AnnouncementIcon,
 } from "../utils/announcements";
@@ -25,6 +24,7 @@ const EMPTY_FORM = {
   icon: "camion" as AnnouncementIcon,
   text: "",
   detail: "",
+  moreText: "",
   buttonLabel: "Escríbenos",
   target: "whatsapp",
   link: "",
@@ -36,6 +36,7 @@ function toForm(announcement: Announcement): typeof EMPTY_FORM {
     icon: announcement.icon,
     text: announcement.text,
     detail: announcement.detail ?? "",
+    moreText: announcement.more_text ?? "",
     buttonLabel: announcement.button_label ?? "",
     target: !announcement.button_label
       ? NO_BUTTON
@@ -52,6 +53,7 @@ function toValues(form: typeof EMPTY_FORM) {
     icon: form.icon,
     text: form.text.trim(),
     detail: form.detail.trim() || null,
+    more_text: form.moreText.trim() || null,
     button_label: hasButton ? form.buttonLabel.trim() || null : null,
     target: !hasButton
       ? "catalogo"
@@ -76,7 +78,7 @@ export function AnnouncementsAdmin({
   const loadAll = useCallback(async () => {
     const { data, error } = await supabase
       .from("announcements")
-      .select(ANNOUNCEMENT_COLUMNS)
+      .select("*")
       .order("created_at");
 
     if (error) {
@@ -242,6 +244,20 @@ export function AnnouncementsAdmin({
             placeholder="Ejemplo: Servientrega $7 en pedidos menores"
             maxLength={100}
           />
+        </label>
+        <label>
+          Texto de “Ver más” (opcional)
+          <textarea
+            value={form.moreText}
+            onChange={(event) => update({ moreText: event.target.value })}
+            placeholder="Ejemplo: Enviamos por Servientrega a todo el Ecuador."
+            maxLength={300}
+            rows={3}
+          />
+          <small>
+            Se abre cuando el cliente toca “Ver más”. {form.moreText.length} de
+            300 letras.
+          </small>
         </label>
         <label>
           Dibujo

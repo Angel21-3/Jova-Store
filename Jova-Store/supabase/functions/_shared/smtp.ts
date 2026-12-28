@@ -11,6 +11,16 @@ function base64Utf8(value: string) {
   return btoa(binary);
 }
 
+/** Encodes by lines, because a photo is too large for a single call. */
+function base64Lines(bytes: Uint8Array) {
+  const lines: string[] = [];
+  // 57 bytes are one line of 76 characters.
+  for (let start = 0; start < bytes.length; start += 57) {
+    lines.push(btoa(String.fromCharCode(...bytes.subarray(start, start + 57))));
+  }
+  return lines.join("\r\n");
+}
+
 function wrapBase64(value: string) {
   return value.match(/.{1,76}/g)?.join("\r\n") ?? "";
 }
@@ -64,14 +74,51 @@ async function sendCommand(
   }
 }
 
+/** Photo shown inside the email with <img src="cid:contentId">. */
+export type InlineImage = {
+  contentId: string;
+  contentType: string;
+  fileName: string;
+  bytes: Uint8Array;
+};
+
+/** Headers and body of the email, with the photo as a second part. */
+function mimeContent(html: string, image?: InlineImage) {
+  const htmlPart = [
+    "Content-Type: text/html; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrapBase64(base64Utf8(html)),
+  ];
+  if (!image) return htmlPart;
+
+  const boundary = `jova-${crypto.randomUUID()}`;
+  return [
+    `Content-Type: multipart/related; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    ...htmlPart,
+    `--${boundary}`,
+    `Content-Type: ${image.contentType}; name="${image.fileName}"`,
+    "Content-Transfer-Encoding: base64",
+    `Content-ID: <${image.contentId}>`,
+    `Content-Disposition: inline; filename="${image.fileName}"`,
+    "",
+    base64Lines(image.bytes),
+    `--${boundary}--`,
+  ];
+}
+
 export async function sendSmtpEmail({
   recipient,
   subject,
   html,
+  image,
 }: {
   recipient: string;
   subject: string;
   html: string;
+  image?: InlineImage;
 }) {
   const smtpUser = Deno.env.get("WELCOME_SMTP_USER");
   const smtpPassword = Deno.env.get("WELCOME_SMTP_PASSWORD");
@@ -110,10 +157,7 @@ export async function sendSmtpEmail({
       `To: ${recipient}`,
       `Subject: =?UTF-8?B?${base64Utf8(subject)}?=`,
       "MIME-Version: 1.0",
-      "Content-Type: text/html; charset=UTF-8",
-      "Content-Transfer-Encoding: base64",
-      "",
-      wrapBase64(base64Utf8(html)),
+      ...mimeContent(html, image),
       ".",
       "",
     ].join("\r\n");

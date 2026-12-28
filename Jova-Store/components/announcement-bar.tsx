@@ -70,11 +70,15 @@ export function AnnouncementBar({
 }: AnnouncementBarProps) {
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const count = announcements?.length ?? 0;
   const shown = count > 0 ? current % count : 0;
+  const shownAnnouncement = announcements?.[shown];
+  // Changing to another message closes the text.
+  const open = openId !== null && openId === shownAnnouncement?.id;
 
   useEffect(() => {
-    if (count < 2 || paused) return;
+    if (count < 2 || paused || open) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const timer = window.setTimeout(
@@ -82,7 +86,7 @@ export function AnnouncementBar({
       ROTATION_DELAY
     );
     return () => window.clearTimeout(timer);
-  }, [count, paused, shown]);
+  }, [count, open, paused, shown]);
 
   if (announcements && count === 0) return null;
 
@@ -94,6 +98,9 @@ export function AnnouncementBar({
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setOpenId(null);
+      }}
     >
       {count > 1 && (
         <button
@@ -114,6 +121,15 @@ export function AnnouncementBar({
             <p>
               <strong>{announcement.text}</strong>
               {announcement.detail && <span>{announcement.detail}</span>}
+              {announcement.more_text && (
+                <button
+                  type="button"
+                  aria-expanded={open && index === shown}
+                  onClick={() => setOpenId(open ? null : announcement.id)}
+                >
+                  {open && index === shown ? "Ver menos" : "Ver más"}
+                </button>
+              )}
             </p>
             {announcement.button_label && (
               <AnnouncementButton
@@ -132,6 +148,11 @@ export function AnnouncementBar({
         >
           ›
         </button>
+      )}
+      {open && (
+        <div className="announcement-more" role="status">
+          {shownAnnouncement?.more_text}
+        </div>
       )}
     </section>
   );

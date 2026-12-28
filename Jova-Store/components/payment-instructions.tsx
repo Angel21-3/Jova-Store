@@ -14,13 +14,11 @@ const STORE_EMAIL = "jovastore.ec@gmail.com";
 type PaymentInstructionsProps = {
   supabase: SupabaseClient;
   total: number;
-  orderNumber?: string | null;
 };
 
 export function PaymentInstructions({
   supabase,
   total,
-  orderNumber,
 }: PaymentInstructionsProps) {
   const [accounts, setAccounts] = useState<PaymentAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,9 +48,7 @@ export function PaymentInstructions({
   }, [supabase]);
 
   const whatsappUrl = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
-    `Hola Jova Store, les envío el comprobante de mi pago${
-      orderNumber ? ` del pedido ${orderNumber}` : ""
-    }.`
+    "Hola Jova Store, necesito ayuda con el pago de mi pedido."
   )}`;
 
   return (
@@ -76,10 +72,8 @@ export function PaymentInstructions({
           el valor y la fecha.
         </li>
         <li>
-          <strong>Envíanos el comprobante</strong>{" "}
-          {orderNumber
-            ? "por WhatsApp o correo, indicando tu número de pedido."
-            : "adjuntándolo aquí abajo. También puedes mandarlo por WhatsApp o correo."}
+          <strong>Adjunta el comprobante</strong> aquí abajo. Sin él no se puede
+          confirmar el pedido.
         </li>
         <li>
           <strong>Verificamos el pago</strong> y preparamos tu envío.
@@ -104,7 +98,7 @@ export function PaymentInstructions({
       {accounts.length > 0 && (
       <div className="payment-contact">
         <a href={whatsappUrl} target="_blank" rel="noreferrer">
-          Enviar comprobante por WhatsApp
+          ¿Problemas con el pago? Escríbenos
         </a>
         <a href={`mailto:${STORE_EMAIL}`}>{STORE_EMAIL}</a>
       </div>

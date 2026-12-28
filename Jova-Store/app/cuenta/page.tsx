@@ -106,7 +106,6 @@ export default function AccountPage() {
     subtotal: number;
     shippingCost: number;
     total: number;
-    receiptAttached: boolean;
   } | null>(null);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [userEmail, setUserEmail] = useState("");
@@ -600,6 +599,10 @@ export default function AccountPage() {
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!checkoutChannel || cart.length === 0) return;
+    if (!receiptFile) {
+      setMessage("Adjunta la foto del comprobante para confirmar tu pedido.");
+      return;
+    }
 
     setSaving(true);
     setMessage("");
@@ -616,43 +619,40 @@ export default function AccountPage() {
       return;
     }
 
-    let receiptPath: string | null = null;
-    if (receiptFile) {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
-      if (userError || !userData.user) {
-        whatsappWindow?.close();
-        setMessage("Inicia sesión nuevamente para guardar el comprobante.");
-        setSaving(false);
-        return;
-      }
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) {
+      whatsappWindow?.close();
+      setMessage("Inicia sesión nuevamente para guardar el comprobante.");
+      setSaving(false);
+      return;
+    }
 
-      const extensionByType: Record<string, string> = {
-        "image/jpeg": "jpg",
-        "image/png": "png",
-        "image/webp": "webp",
-      };
-      const extension = extensionByType[receiptFile.type];
-      if (!extension) {
-        whatsappWindow?.close();
-        setMessage("El comprobante debe ser JPG, PNG o WebP.");
-        setSaving(false);
-        return;
-      }
+    const extensionByType: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+    };
+    const extension = extensionByType[receiptFile.type];
+    if (!extension) {
+      whatsappWindow?.close();
+      setMessage("El comprobante debe ser JPG, PNG o WebP.");
+      setSaving(false);
+      return;
+    }
 
-      receiptPath = `${userData.user.id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage
-        .from("order-receipts")
-        .upload(receiptPath, receiptFile, {
-          contentType: receiptFile.type,
-          upsert: false,
-        });
+    const receiptPath = `${userData.user.id}/${crypto.randomUUID()}.${extension}`;
+    const { error: uploadError } = await supabase.storage
+      .from("order-receipts")
+      .upload(receiptPath, receiptFile, {
+        contentType: receiptFile.type,
+        upsert: false,
+      });
 
-      if (uploadError) {
-        whatsappWindow?.close();
-        setMessage(`No se pudo subir el comprobante. ${getErrorMessage(uploadError)}`);
-        setSaving(false);
-        return;
-      }
+    if (uploadError) {
+      whatsappWindow?.close();
+      setMessage(`No se pudo subir el comprobante. ${getErrorMessage(uploadError)}`);
+      setSaving(false);
+      return;
     }
 
     const { data: orderId, error } = await supabase.rpc(
@@ -670,13 +670,11 @@ export default function AccountPage() {
 
     if (error || !orderId) {
       whatsappWindow?.close();
-      if (receiptPath) {
-        const { error: cleanupError } = await supabase.storage
-          .from("order-receipts")
-          .remove([receiptPath]);
-        if (cleanupError) {
-          console.error("No se pudo borrar el comprobante sin uso.", cleanupError);
-        }
+      const { error: cleanupError } = await supabase.storage
+        .from("order-receipts")
+        .remove([receiptPath]);
+      if (cleanupError) {
+        console.error("No se pudo borrar el comprobante sin uso.", cleanupError);
       }
       setMessage(`No se pudo guardar el pedido. ${getErrorMessage(error)}`);
       setSaving(false);
@@ -735,7 +733,6 @@ Dirección: ${address}`;
       subtotal,
       shippingCost,
       total,
-      receiptAttached: receiptPath !== null,
     });
     window.localStorage.removeItem("jova-cart");
     discountCode.remove();
@@ -1094,20 +1091,10 @@ Dirección: ${address}`;
                   </span>
                   <strong>Total: ${orderConfirmation.total.toFixed(2)}</strong>
                 </div>
-                {orderConfirmation.receiptAttached ? (
-                  <p className="payment-empty">
-                    Recibimos tu comprobante. Verificaremos el pago y verás aquí
-                    cuando el pedido esté aprobado.
-                  </p>
-                ) : (
-                  <PaymentInstructions
-                    supabase={supabase}
-                    total={orderConfirmation.total}
-                    orderNumber={
-                      orderConfirmation.orderNumber ?? orderConfirmation.orderId
-                    }
-                  />
-                )}
+                <p className="payment-empty">
+                  Recibimos tu comprobante. Verificaremos el pago y verás aquí
+                  cuando el pedido esté aprobado.
+                </p>
               </section>
             )}
 
@@ -1260,10 +1247,11 @@ Dirección: ${address}`;
                     </CheckoutSection>
                     <PaymentInstructions supabase={supabase} total={cartTotal} />
                     <label className="receipt-upload">
-                      Adjunta tu comprobante (puedes enviarlo después)
+                      Adjunta la foto de tu comprobante (obligatorio)
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
+                        required
                         onChange={(event) => {
                           const file = event.target.files?.[0] ?? null;
                           if (
