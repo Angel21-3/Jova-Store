@@ -10,3 +10,7 @@ verify_jwt = false
 [functions.discount-code-email]
 # Called by a database function, without a user session.
 verify_jwt = false
+
+[functions.order-customer-email]
+# Called by a database trigger, without a user session.
+verify_jwt = false

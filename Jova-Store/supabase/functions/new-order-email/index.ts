@@ -3,11 +3,18 @@
 // It is safe without one: it only accepts an order id, always writes to the
 // store's own inbox, and sends at most one email per recent order.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import {
+  escapeHtml,
+  formatOrderNumber,
+  money,
+  ORDER_ITEM_COLUMNS,
+  type OrderItem,
+  orderItemsHtml,
+  UUID_PATTERN,
+} from "../_shared/order-email.ts";
 import { type InlineImage, sendSmtpEmail } from "../_shared/smtp.ts";
 
 const ADMIN_URL = "https://www.jovastoreec.com/admin#pedidos";
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Order = {
   order_sequence: number;
@@ -23,20 +30,6 @@ const RECEIPT_EXTENSIONS: Record<string, string> = {
   "image/png": "png",
   "image/webp": "webp",
 };
-
-type OrderItem = { product_name: string; quantity: number; subtotal: number };
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
-function money(value: number | null) {
-  return `$${Number(value ?? 0).toFixed(2)}`;
-}
 
 /** Photo of the payment receipt. Without it, the email is still sent. */
 async function loadReceipt(
@@ -76,22 +69,12 @@ function newOrderEmailHtml(
     : `<p><strong>Comprobante de pago:</strong> ${
         order.receipt_path ? "ábrelo desde el panel" : "no lo envió"
       }</p>`;
-  const rows = items
-    .map(
-      (item) =>
-        '<tr><td style="padding:8px 0;border-bottom:1px solid #e5ddec">' +
-        `${escapeHtml(item.product_name)} × ${item.quantity}</td>` +
-        '<td style="padding:8px 0;border-bottom:1px solid #e5ddec;text-align:right">' +
-        `${money(item.subtotal)}</td></tr>`
-    )
-    .join("");
-
   return (
     '<div style="font-family:Arial,sans-serif;color:#17131d;line-height:1.6;max-width:560px">' +
     `<h2 style="color:#4b2377">Nuevo pedido ${orderNumber}</h2>` +
     `<p><strong>Cliente:</strong> ${escapeHtml(order.customer_name ?? "Sin nombre")}<br>` +
     `<strong>Teléfono:</strong> ${escapeHtml(order.customer_phone ?? "Sin teléfono")}</p>` +
-    `<table role="presentation" style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table>` +
+    orderItemsHtml(items) +
     `<p>Envío: ${money(order.shipping_cost)}<br>` +
     `<strong style="font-size:18px">Total: ${money(order.total)}</strong></p>` +
     receipt +
@@ -144,11 +127,11 @@ Deno.serve(async (request) => {
   try {
     const { data: items, error: itemsError } = await supabase
       .from("order_items")
-      .select("product_name,quantity,subtotal")
+      .select(ORDER_ITEM_COLUMNS)
       .eq("order_id", orderId);
     if (itemsError) throw new Error(itemsError.message);
 
-    const orderNumber = `JV${String(order.order_sequence).padStart(4, "0")}`;
+    const orderNumber = formatOrderNumber(order.order_sequence);
     const image = await loadReceipt(supabase, order.receipt_path, orderNumber);
     await sendSmtpEmail({
       recipient,

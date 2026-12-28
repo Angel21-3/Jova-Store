@@ -456,8 +456,8 @@ export default function AdminPage() {
 
       const decisionMessage =
         decision === "aprobado"
-          ? "Pedido aprobado."
-          : "Pedido rechazado y unidades devueltas al inventario.";
+          ? "Pedido aprobado. Avisamos al cliente por correo."
+          : "Pedido rechazado y unidades devueltas al inventario. Avisamos al cliente por correo.";
       setOrderReviewMessage({
         orderId,
         text: decisionMessage,
@@ -1707,7 +1707,7 @@ export default function AdminPage() {
                               onClick={() => {
                                 if (
                                   window.confirm(
-                                    "¿Rechazar este pedido? Las unidades reservadas volverán al inventario."
+                                    "¿Rechazar este pedido? Las unidades reservadas volverán al inventario y el cliente recibirá un correo."
                                   )
                                 ) {
                                   void reviewOrder(order.id, "rechazado");
