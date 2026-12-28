@@ -6,6 +6,7 @@ import { CheckoutSection } from "../../components/checkout-section";
 import { SiteHeader } from "../../components/site-header";
 import { DiscountCodeField } from "../../components/discount-code-field";
 import { OrderTotals } from "../../components/order-totals";
+import { OrderSuccess } from "../../components/order-success";
 import {
   AccountSidebar,
   parseAccountSection,
@@ -1043,8 +1044,7 @@ Dirección: ${address}`;
               orderConfirmation &&
               !checkoutChannel && (
               <section className="account-card order-confirmation">
-                <p className="eyebrow">PEDIDO CONFIRMADO</p>
-                <h2>¡Gracias por tu pedido!</h2>
+                <OrderSuccess key={orderConfirmation.orderId} />
                 <p className="account-description">
                   {orderConfirmation.orderNumber ? (
                     <>
