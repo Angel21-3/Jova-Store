@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
-const MASCOT = "/jova-mascot.webp";
+// The mascot, with its raised hand as a separate piece at the top right.
+const MASCOT = { href: "/jova-thumbs-up.webp", width: 470, height: 474 };
 
 /**
  * Celebrates a finished order: the mascot raises its thumb while a green check
@@ -19,93 +20,60 @@ export function OrderSuccess() {
 
   return (
     <div className="order-success" ref={sectionRef}>
-      {/* Every moving group turns around its own (0, 0), set by its parent. */}
-      <svg viewBox="0 0 296 182" aria-hidden="true">
+      {/* One picture, cut into the pieces that move. Every moving group turns
+          around its own (0, 0), set by its parent. */}
+      <svg viewBox="0 0 480 464" aria-hidden="true">
         <defs>
-          <clipPath id="order-success-frame">
-            <rect x="0" y="0" width="296" height="182" />
-          </clipPath>
           <clipPath id="order-success-head">
-            <path d="M0 0H145V100L132 110L118 118.5L104 121.5L92 125L70 128L45 127.5L28 121L15 110L0 100Z" />
+            <path d="M0 0H362V230H334L323 262L306 279L286 291L259 300L240 301L215 308L190 315L160 316L125 316L100 313L80 304L66 293L57 280L0 276Z" />
           </clipPath>
           <clipPath id="order-success-body">
-            <path d="M0 123H32L45 118L100 114L112 119L145 121V186H0Z" />
+            <path d="M50 320L85 306L130 305L215 297L260 292L300 300H330V474H50Z" />
+          </clipPath>
+          <clipPath id="order-success-fist">
+            <path d="M370 52L395 53.5L409 58L428 46L470 40V150H370Z" />
+          </clipPath>
+          <clipPath id="order-success-thumb">
+            <path d="M370 0H424L427 47L428 66H392L394 53L370 50Z" />
           </clipPath>
         </defs>
 
-        <g transform="translate(48 100)">
-          <circle className="order-success-disc" r="36" />
+        <g transform="translate(406 392)">
+          <circle className="order-success-disc" r="56" />
           <circle
             className="order-success-ring"
-            r="36"
+            r="56"
             pathLength={1}
             transform="rotate(-90)"
           />
           <path
             className="order-success-check"
-            d="M-17 1L-5 14L18 -13"
+            d="M-27 1L-7 22L28 -21"
             pathLength={1}
           />
         </g>
 
-        <g clipPath="url(#order-success-frame)">
-          <g className="order-success-mascot">
-            <g transform="translate(98 10)">
-              <image
-                href={MASCOT}
-                width="145"
-                height="260"
-                clipPath="url(#order-success-body)"
-              />
-              <g transform="translate(70 122)">
-                <g className="order-success-head">
-                  <g transform="translate(-70 -122)">
-                    <image
-                      href={MASCOT}
-                      width="145"
-                      height="260"
-                      clipPath="url(#order-success-head)"
-                    />
-                    <g className="order-success-eyelids">
-                      <circle cx="43" cy="89" r="13" />
-                      <circle cx="106.5" cy="77" r="13" />
-                      <path d="M32 91Q43 98 54 91M95.5 79Q106.5 86 117.5 79" />
-                    </g>
-                  </g>
+        <g className="order-success-mascot">
+          <image {...MASCOT} clipPath="url(#order-success-body)" />
+          <g transform="translate(190 304)">
+            <g className="order-success-head">
+              <g transform="translate(-190 -304)">
+                <image {...MASCOT} clipPath="url(#order-success-head)" />
+                <g className="order-success-eyelids">
+                  <circle cx="112.5" cy="222" r="29.5" />
+                  <circle cx="265" cy="196" r="29.5" />
+                  <path d="M87 226Q113 245 138 222M240 201Q266 219 290 195" />
                 </g>
               </g>
-
-              <g transform="translate(120 161)">
-                <g className="order-success-arm">
-                  <path
-                    className="order-success-skin"
-                    d="M-12.5 0C-12.5 -16 -10 -30 -9 -44H9C10 -30 12.5 -16 12.5 0A12.5 12.5 0 0 1 -12.5 0Z"
-                  />
-                  <g transform="translate(0 -40) rotate(-50)">
-                    <g transform="translate(-6 -20)">
-                      <rect
-                        className="order-success-skin order-success-thumb"
-                        x="-7"
-                        y="-30"
-                        width="14"
-                        height="38"
-                        rx="7"
-                      />
-                    </g>
-                    <rect
-                      className="order-success-skin"
-                      x="-15"
-                      y="-29"
-                      width="31"
-                      height="32"
-                      rx="11"
-                    />
-                    <path
-                      className="order-success-fingers"
-                      d="M1 -21H15M0 -13H15.5M1 -5H15"
-                    />
-                  </g>
+            </g>
+          </g>
+          <g transform="translate(85 464)">
+            <g className="order-success-hand">
+              <g transform="translate(-422.5 -139)">
+                <g className="order-success-thumb">
+                  <image {...MASCOT} clipPath="url(#order-success-thumb)" />
                 </g>
+                <image {...MASCOT} clipPath="url(#order-success-fist)" />
               </g>
             </g>
           </g>
@@ -113,7 +81,7 @@ export function OrderSuccess() {
 
         <path
           className="order-success-sparks"
-          d="M265 76L275 66M272 92L286 89M250 68L252 55"
+          d="M42 336L28 322M36 358L16 353M35 381L16 386"
           pathLength={1}
         />
       </svg>

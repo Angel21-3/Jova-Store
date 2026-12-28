@@ -1988,32 +1988,29 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 
 /* Finished order: the mascot gives a thumbs up next to a green check */
 .order-success { margin-bottom: 20px; padding: 18px 18px 22px; border-radius: 16px; background: linear-gradient(#e9dff4, #f6f0fb); text-align: center; }
-.order-success svg { display: block; width: min(100%, 400px); margin: 0 auto; border-bottom: 3px solid var(--purple); }
+.order-success svg { display: block; width: min(100%, 340px); margin: 0 auto; border-bottom: 3px solid var(--purple); }
 .order-success h2 { margin: 18px 0 10px; color: var(--ink); }
-.order-success-disc { fill: #1f9d61; animation: order-success-pop .45s cubic-bezier(.3, 1.5, .6, 1) 1.9s both; }
-.order-success-ring { fill: none; stroke: #1f9d61; stroke-width: 6; stroke-dasharray: 1; animation: order-success-draw .8s ease-out 1.1s both; }
-.order-success-check { fill: none; stroke: white; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: order-success-draw .5s ease-out 2.2s both; }
+.order-success-disc { fill: #1f9d61; animation: order-success-pop .45s cubic-bezier(.3, 1.5, .6, 1) 2.1s both; }
+.order-success-ring { fill: none; stroke: #1f9d61; stroke-width: 10; stroke-dasharray: 1; animation: order-success-draw .8s ease-out 1.3s both; }
+.order-success-check { fill: none; stroke: white; stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: order-success-draw .5s ease-out 2.4s both; }
 .order-success-mascot { animation: order-success-rise .6s cubic-bezier(.3, 1.35, .6, 1) both; }
 .order-success-head { animation: order-success-nod 3.2s ease-in-out .7s infinite; }
-.order-success-eyelids { fill: #e5a25b; opacity: 0; animation: order-success-blink 3.6s linear 1s infinite; }
-.order-success-eyelids path { fill: none; stroke: #160b04; stroke-width: 3; stroke-linecap: round; }
-.order-success-arm { transform: rotate(50deg); animation: order-success-raise .7s cubic-bezier(.3, 1.4, .6, 1) .6s backwards, order-success-wave 1.6s ease-in-out 2.8s infinite; }
-.order-success-skin { fill: #e39b55; stroke: #160b04; stroke-width: 4.5; stroke-linejoin: round; }
-.order-success-thumb { animation: order-success-thumb .4s cubic-bezier(.3, 1.8, .6, 1) 1.2s backwards, order-success-wiggle 1.6s ease-in-out 2.8s infinite; }
-.order-success-fingers { fill: none; stroke: #160b04; stroke-width: 2.5; stroke-linecap: round; }
-.order-success-sparks { fill: none; stroke: #f0a400; stroke-width: 5; stroke-linecap: round; animation: order-success-spark 1.6s ease-out 1.5s infinite both; }
+.order-success-eyelids { fill: #fdb870; opacity: 0; animation: order-success-blink 3.6s linear 1s infinite; }
+.order-success-eyelids path { fill: none; stroke: #0a0a0a; stroke-width: 6; stroke-linecap: round; }
+.order-success-hand { animation: order-success-raise .6s cubic-bezier(.3, 1.3, .6, 1) .7s backwards, order-success-wave 1.6s ease-in-out 3s infinite; }
+.order-success-thumb { animation: order-success-thumb .4s cubic-bezier(.3, 1.6, .6, 1) 1.35s backwards; }
+.order-success-sparks { fill: none; stroke: #f0a400; stroke-width: 8; stroke-linecap: round; animation: order-success-spark 1.6s ease-out 1.7s infinite both; }
 .order-success-waiting { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 9px 14px; border-radius: 999px; background: white; color: var(--purple); font-size: 14px; font-weight: 750; }
 .order-success-waiting span { display: inline-flex; gap: 4px; }
 .order-success-waiting i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: order-success-dot 1.2s ease-in-out infinite; }
 .order-success-waiting i:nth-child(2) { animation-delay: .2s; }
 .order-success-waiting i:nth-child(3) { animation-delay: .4s; }
-@keyframes order-success-rise { from { transform: translateY(185px); } }
-@keyframes order-success-nod { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-2.5deg); } 70% { transform: rotate(2.5deg); } }
+@keyframes order-success-rise { from { transform: translateY(470px); } }
+@keyframes order-success-nod { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-2deg); } 70% { transform: rotate(2deg); } }
 @keyframes order-success-blink { 0%, 92% { opacity: 0; } 93%, 97% { opacity: 1; } 98%, 100% { opacity: 0; } }
-@keyframes order-success-raise { from { transform: rotate(165deg); } }
-@keyframes order-success-wave { 0%, 100% { transform: rotate(50deg); } 50% { transform: rotate(43deg); } }
-@keyframes order-success-thumb { from { transform: translateY(24px); } }
-@keyframes order-success-wiggle { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-12deg); } }
+@keyframes order-success-raise { from { transform: translate(0, 150px) rotate(-25deg); } }
+@keyframes order-success-wave { 0%, 100% { transform: rotate(0); } 50% { transform: translateY(-5px) rotate(-5deg); } }
+@keyframes order-success-thumb { from { transform: translateY(46px); } }
 @keyframes order-success-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
 @keyframes order-success-pop { from { transform: scale(0); } }
 @keyframes order-success-spark { 0% { opacity: 0; } 25%, 55% { opacity: 1; } 100% { opacity: 0; } }
