@@ -8,7 +8,8 @@ import {
 const BLACK = "#111111";
 const PURPLE = "#54258a";
 const LAVENDER = "#e9ddf4";
-const CREAM = "#f4e8d6";
+const STRIPE = "#faf7fd";
+const GREEN = "#13643f";
 const WHITE = "#ffffff";
 const MUTED = "#696271";
 const LINE = "#cfc3db";
@@ -20,6 +21,9 @@ const RIGHT = WIDTH - LEFT;
 const ORDERS_RIGHT = 660;
 const PAYMENTS_LEFT = 690;
 const ROW = 46;
+const RADIUS = 14;
+// The drawing also has a separate hand on the right, which is left out.
+const MASCOT = { src: "/jova-thumbs-up.webp", width: 560, height: 711 };
 // Phones cannot create larger images.
 const MAX_PIXELS = 16_000_000;
 
@@ -44,8 +48,8 @@ function formatLongDate(date: string, withYear: boolean) {
 function drawQuote(
   ctx: CanvasRenderingContext2D,
   quote: Quote,
-  logo: HTMLImageElement,
-  fontFamily: string
+  mascot: HTMLImageElement,
+  fontFamily: string,
 ) {
   const totals = getQuoteTotals(quote);
 
@@ -53,12 +57,47 @@ function drawQuote(
     ctx.font = `${italic ? "italic " : ""}${weight} ${size}px ${fontFamily}`;
   }
 
-  function box(x: number, y: number, width: number, height: number, color: string) {
+  /** Corners: top left, top right, bottom right and bottom left. */
+  function box(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    color: string | CanvasGradient,
+    corners: number | number[] = 0,
+  ) {
     ctx.fillStyle = color;
-    ctx.fillRect(x, y, width, height);
+    ctx.beginPath();
+    // Old browsers only draw square corners.
+    if (ctx.roundRect) ctx.roundRect(x, y, width, height, corners);
+    else ctx.rect(x, y, width, height);
+    ctx.fill();
   }
 
-  function text(value: string, x: number, middle: number, style: TextStyle = {}) {
+  function circle(x: number, y: number, radius: number, color: string) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function sparkle(x: number, y: number, size: number, color: string) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - size);
+    ctx.quadraticCurveTo(x, y, x + size, y);
+    ctx.quadraticCurveTo(x, y, x, y + size);
+    ctx.quadraticCurveTo(x, y, x - size, y);
+    ctx.quadraticCurveTo(x, y, x, y - size);
+    ctx.fill();
+  }
+
+  function text(
+    value: string,
+    x: number,
+    middle: number,
+    style: TextStyle = {},
+  ) {
     setFont(style);
     ctx.fillStyle = style.color ?? BLACK;
     ctx.textAlign = style.align ?? "left";
@@ -93,8 +132,15 @@ function drawQuote(
     return lines;
   }
 
-  function label(value: string, x: number, y: number, width: number, height: number) {
-    box(x, y, width, height, PURPLE);
+  function label(
+    value: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    corners: number | number[] = [RADIUS, 0, 0, RADIUS],
+  ) {
+    box(x, y, width, height, PURPLE, corners);
     text(value, x + width / 2, y + height / 2, {
       size: 16,
       weight: 750,
@@ -104,7 +150,7 @@ function drawQuote(
   }
 
   function heading(value: string, x: number, y: number, width: number) {
-    box(x, y, width, 44, BLACK);
+    box(x, y, width, 44, BLACK, [RADIUS, RADIUS, 0, 0]);
     text(value, x + 14, y + 23, { size: 22, weight: 800, color: WHITE });
   }
 
@@ -112,58 +158,111 @@ function drawQuote(
     box(x, y - 1, right - x, 1, LINE);
   }
 
-  // Header
-  box(LEFT, 40, 220, 180, CREAM);
-  ctx.drawImage(logo, LEFT + 20, 40, 180, 180);
-  box(LEFT + 220, 40, RIGHT - LEFT - 220, 180, BLACK);
-  text("JOVA STORE", LEFT + 260, 113, { size: 54, weight: 850, color: WHITE });
-  text("Figuras de anime · Funkos · Coleccionables", LEFT + 262, 162, {
-    size: 18,
-    color: LAVENDER,
-  });
-  text("PROFORMA", RIGHT - 32, 100, {
-    size: 20,
-    weight: 700,
-    color: LAVENDER,
-    align: "right",
-  });
-  text(formatQuoteNumber(quote.quote_number), RIGHT - 32, 138, {
-    size: 38,
+  // Header: the mascot stands on the band and rises above it.
+  const bandTop = 92;
+  const bandBottom = 292;
+  const band = ctx.createLinearGradient(LEFT, bandTop, RIGHT, bandBottom);
+  band.addColorStop(0, "#7a42bd");
+  band.addColorStop(0.55, PURPLE);
+  band.addColorStop(1, "#2c1050");
+  box(LEFT, bandTop, RIGHT - LEFT, bandBottom - bandTop, band, 28);
+  ctx.save();
+  ctx.clip();
+  circle(LEFT + 150, bandBottom - 60, 150, "rgba(255, 255, 255, 0.16)");
+  circle(LEFT + 150, bandBottom - 60, 112, "rgba(255, 255, 255, 0.2)");
+  circle(RIGHT - 60, bandTop - 10, 130, "rgba(255, 255, 255, 0.06)");
+  circle(RIGHT - 250, bandBottom + 50, 110, "rgba(255, 255, 255, 0.05)");
+  ctx.restore();
+  const mascotHeight = bandBottom - 34;
+  const mascotWidth = (mascotHeight * MASCOT.width) / MASCOT.height;
+  ctx.drawImage(
+    mascot,
+    0,
+    0,
+    MASCOT.width,
+    MASCOT.height,
+    LEFT + 150 - mascotWidth / 2,
+    bandBottom - mascotHeight,
+    mascotWidth,
+    mascotHeight,
+  );
+  sparkle(LEFT + 278, bandTop + 38, 15, "#ffd76a");
+  sparkle(LEFT + 300, bandTop + 66, 8, WHITE);
+  sparkle(LEFT + 30, bandTop + 50, 10, "#ffd76a");
+  text("JOVA STORE", LEFT + 320, bandTop + 90, {
+    size: 60,
     weight: 850,
     color: WHITE,
-    align: "right",
+  });
+  text(
+    "Figuras de anime · Funkos · Coleccionables",
+    LEFT + 322,
+    bandTop + 140,
+    {
+      size: 19,
+      color: LAVENDER,
+    },
+  );
+  box(RIGHT - 236, bandTop + 48, 204, 104, WHITE, 20);
+  text("PROFORMA", RIGHT - 134, bandTop + 78, {
+    size: 16,
+    weight: 800,
+    color: PURPLE,
+    align: "center",
+  });
+  text(formatQuoteNumber(quote.quote_number), RIGHT - 134, bandTop + 117, {
+    size: 36,
+    weight: 850,
+    align: "center",
   });
 
   // Customer and date
-  let y = 240;
+  let y = bandBottom + 26;
   const customer = wrap(quote.customer_name, ORDERS_RIGHT - LEFT - 180, {
     size: 20,
     weight: 700,
   });
   const customerHeight = Math.max(50, customer.length * 26 + 20);
   label("CLIENTE", LEFT, y, 150, customerHeight);
-  box(LEFT + 150, y, ORDERS_RIGHT - LEFT - 150, customerHeight, LAVENDER);
+  box(LEFT + 150, y, ORDERS_RIGHT - LEFT - 150, customerHeight, LAVENDER, [
+    0,
+    RADIUS,
+    RADIUS,
+    0,
+  ]);
   customer.forEach((line, index) =>
     text(
       line,
       LEFT + 166,
       y + customerHeight / 2 + (index - (customer.length - 1) / 2) * 26,
-      { size: 20, weight: 700 }
-    )
+      { size: 20, weight: 700 },
+    ),
   );
   label("FECHA", PAYMENTS_LEFT, y, 130, customerHeight);
-  box(PAYMENTS_LEFT + 130, y, RIGHT - PAYMENTS_LEFT - 130, customerHeight, LAVENDER);
+  box(
+    PAYMENTS_LEFT + 130,
+    y,
+    RIGHT - PAYMENTS_LEFT - 130,
+    customerHeight,
+    LAVENDER,
+    [0, RADIUS, RADIUS, 0],
+  );
   text(
     formatLongDate(quote.quote_date, true),
     PAYMENTS_LEFT + 146,
     y + customerHeight / 2,
-    { size: 19 }
+    { size: 19 },
   );
   y += customerHeight;
   if (quote.customer_phone) {
     y += 8;
     label("TELÉFONO", LEFT, y, 150, 44);
-    box(LEFT + 150, y, ORDERS_RIGHT - LEFT - 150, 44, LAVENDER);
+    box(LEFT + 150, y, ORDERS_RIGHT - LEFT - 150, 44, LAVENDER, [
+      0,
+      RADIUS,
+      RADIUS,
+      0,
+    ]);
     text(quote.customer_phone, LEFT + 166, y + 22, { size: 19 });
     y += 44;
   }
@@ -183,12 +282,16 @@ function drawQuote(
   text("PRECIO", priceX, y + 20, { ...header, align: "right" });
   text("TOTAL", totalX, y + 20, { ...header, align: "right" });
   y += 40;
-  for (const item of quote.items) {
+  for (const [index, item] of quote.items.entries()) {
     const name = wrap(item.name, 305, { size: 18, weight: 600 });
     const description = item.description
       ? wrap(item.description, 305, { size: 15 })
       : [];
-    const height = Math.max(ROW, name.length * 23 + description.length * 20 + 23);
+    const height = Math.max(
+      ROW,
+      name.length * 23 + description.length * 20 + 23,
+    );
+    if (index % 2) box(LEFT, y, ORDERS_RIGHT - LEFT, height, STRIPE);
     let lineY = y + 23;
     for (const line of name) {
       text(line, LEFT + 14, lineY, { weight: 600 });
@@ -210,7 +313,7 @@ function drawQuote(
   text("ENVÍO / ENTREGA", LEFT + 14, y + 23, { size: 17, weight: 750 });
   text(formatMoney(quote.shipping_cost), totalX, y + 23, { align: "right" });
   y += ROW;
-  box(380, y, ORDERS_RIGHT - 380, 48, BLACK);
+  box(380, y, ORDERS_RIGHT - 380, 48, BLACK, RADIUS);
   text("TOTAL", 400, y + 25, { size: 18, weight: 800, color: WHITE });
   text(formatMoney(totals.total), totalX, y + 25, {
     size: 22,
@@ -236,26 +339,34 @@ function drawQuote(
     y += ROW;
     rowLine(PAYMENTS_LEFT, y, RIGHT);
   }
-  for (const payment of quote.payments) {
+  for (const [paymentIndex, payment] of quote.payments.entries()) {
     const sameYear = payment.date.slice(0, 4) === quote.quote_date.slice(0, 4);
-    const date = wrap(formatLongDate(payment.date, !sameYear), 156, { size: 17 });
+    const date = wrap(formatLongDate(payment.date, !sameYear), 156, {
+      size: 17,
+    });
     const detail = wrap(payment.detail || "Abono", 180, { size: 17 });
-    const lines = Math.max(date.length, detail.length);
+    const height = Math.max(
+      ROW,
+      Math.max(date.length, detail.length) * 22 + 24,
+    );
+    if (paymentIndex % 2) {
+      box(PAYMENTS_LEFT, y, RIGHT - PAYMENTS_LEFT, height, STRIPE);
+    }
     date.forEach((line, index) =>
-      text(line, PAYMENTS_LEFT + 14, y + 23 + index * 22, { size: 17 })
+      text(line, PAYMENTS_LEFT + 14, y + 23 + index * 22, { size: 17 }),
     );
     detail.forEach((line, index) =>
-      text(line, detailX, y + 23 + index * 22, { size: 17 })
+      text(line, detailX, y + 23 + index * 22, { size: 17 }),
     );
     text(formatMoney(payment.amount), amountX, y + 23, {
       weight: 600,
       align: "right",
     });
-    y += Math.max(ROW, lines * 22 + 24);
+    y += height;
     rowLine(PAYMENTS_LEFT, y, RIGHT);
   }
   y += 10;
-  box(PAYMENTS_LEFT + 160, y, RIGHT - PAYMENTS_LEFT - 160, 48, BLACK);
+  box(PAYMENTS_LEFT + 160, y, RIGHT - PAYMENTS_LEFT - 160, 48, BLACK, RADIUS);
   text("ABONADO", detailX + 2, y + 25, { size: 18, weight: 800, color: WHITE });
   text(formatMoney(totals.paid), amountX, y + 25, {
     size: 22,
@@ -266,24 +377,38 @@ function drawQuote(
   y = Math.max(ordersBottom, y + 48) + 32;
 
   // Summary
+  const paid = totals.total > 0 && totals.balance === 0;
   heading("RESUMEN", LEFT, y, RIGHT - LEFT);
   y += 44;
-  label("TOTAL PEDIDOS", LEFT, y, 270, 64);
-  box(LEFT + 270, y, 270, 64, LAVENDER);
-  text(formatMoney(totals.total), LEFT + 405, y + 33, {
-    size: 26,
+  box(LEFT, y, 560, 92, LAVENDER, [0, 0, 0, RADIUS]);
+  text("TOTAL PEDIDOS", LEFT + 32, y + 47, {
+    size: 18,
     weight: 800,
-    align: "center",
+    color: PURPLE,
   });
-  label("SALDO PENDIENTE", LEFT + 540, y, 290, 64);
-  box(LEFT + 830, y, RIGHT - LEFT - 830, 64, LAVENDER);
-  text(formatMoney(totals.balance), (LEFT + 830 + RIGHT) / 2, y + 33, {
+  text(formatMoney(totals.total), LEFT + 528, y + 47, {
     size: 34,
     weight: 850,
-    color: PURPLE,
-    align: "center",
+    align: "right",
   });
-  y += 64;
+  box(LEFT + 560, y, RIGHT - LEFT - 560, 92, paid ? GREEN : PURPLE, [
+    0,
+    0,
+    RADIUS,
+    0,
+  ]);
+  text(paid ? "PAGADA" : "SALDO PENDIENTE", LEFT + 592, y + 47, {
+    size: 18,
+    weight: 800,
+    color: WHITE,
+  });
+  text(formatMoney(totals.balance), RIGHT - 32, y + 47, {
+    size: 44,
+    weight: 850,
+    color: WHITE,
+    align: "right",
+  });
+  y += 92;
 
   if (quote.notes) {
     y += 26;
@@ -311,17 +436,17 @@ function drawQuote(
   return y + 66;
 }
 
-async function loadLogo() {
-  const logo = new Image();
-  logo.src = "/jova-logo.png";
-  await logo.decode();
-  return logo;
+async function loadMascot() {
+  const mascot = new Image();
+  mascot.src = MASCOT.src;
+  await mascot.decode();
+  return mascot;
 }
 
 export async function createQuoteImage(quote: Quote) {
   const fontFamily = getComputedStyle(document.body).fontFamily;
-  const [logo] = await Promise.all([
-    loadLogo(),
+  const [mascot] = await Promise.all([
+    loadMascot(),
     // The canvas does not wait for the fonts of the page.
     document.fonts.load(`700 18px ${fontFamily}`),
   ]);
@@ -331,17 +456,17 @@ export async function createQuoteImage(quote: Quote) {
   if (!ctx) throw new Error("Este navegador no puede crear la imagen");
 
   // The first drawing only measures the height.
-  const height = Math.ceil(drawQuote(ctx, quote, logo, fontFamily));
+  const height = Math.ceil(drawQuote(ctx, quote, mascot, fontFamily));
   const scale = Math.min(2, Math.sqrt(MAX_PIXELS / (WIDTH * height)));
   canvas.width = Math.floor(WIDTH * scale);
   canvas.height = Math.floor(height * scale);
   ctx.scale(scale, scale);
   ctx.fillStyle = WHITE;
   ctx.fillRect(0, 0, WIDTH, height);
-  drawQuote(ctx, quote, logo, fontFamily);
+  drawQuote(ctx, quote, mascot, fontFamily);
 
   const image = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/png")
+    canvas.toBlob(resolve, "image/png"),
   );
   if (!image) throw new Error("No se pudo crear la imagen");
   return image;
