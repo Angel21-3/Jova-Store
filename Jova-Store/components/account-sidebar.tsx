@@ -6,7 +6,7 @@ export type AccountSection =
   | "direcciones-envio"
   | "cambiar-contrasena";
 
-const SECTIONS: { id: AccountSection; label: string; icon: string }[] = [
+export const ACCOUNT_SECTIONS: { id: AccountSection; label: string; icon: string }[] = [
   {
     id: "ordenes",
     label: "Mis pedidos",
@@ -32,7 +32,7 @@ const SECTIONS: { id: AccountSection; label: string; icon: string }[] = [
 /** Links from older versions of the page can name sections that are gone. */
 export function parseAccountSection(section: string | null): AccountSection {
   if (section === "seguridad-cuenta") return "cambiar-contrasena";
-  return SECTIONS.find(({ id }) => id === section)?.id ?? "ordenes";
+  return ACCOUNT_SECTIONS.find(({ id }) => id === section)?.id ?? "ordenes";
 }
 
 export function AccountSidebar({
@@ -61,7 +61,7 @@ export function AccountSidebar({
         </div>
       </div>
       <nav aria-label="Mi cuenta">
-        {SECTIONS.map(({ id, label, icon }) => (
+        {ACCOUNT_SECTIONS.map(({ id, label, icon }) => (
           <a
             key={id}
             href={`?seccion=${id}`}

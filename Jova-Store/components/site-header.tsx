@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getCartCount, subscribeToCart } from "../utils/cart";
 import { getProductCategories } from "../utils/categories";
 import { applyPromotions, loadPromotions } from "../utils/promotions";
+import { useAccountUser } from "../utils/account-user";
+import { AccountMenu } from "./account-menu";
 import { HeaderSearch } from "./header-search";
 
 type SearchProduct = {
@@ -20,6 +22,7 @@ type SearchProduct = {
 export function SiteHeader({ supabase }: { supabase: SupabaseClient }) {
   const [search, setSearch] = useState("");
   const [products, setProducts] = useState<SearchProduct[]>([]);
+  const accountUser = useAccountUser(supabase);
   const cartCount = useSyncExternalStore(subscribeToCart, getCartCount, () => 0);
   const categories = useMemo(
     () => [...new Set(products.flatMap(getProductCategories))],
@@ -83,23 +86,7 @@ export function SiteHeader({ supabase }: { supabase: SupabaseClient }) {
         <nav className="topbar-actions" aria-label="Navegación principal">
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/#catalogo">Catálogo</a>
-          <a className="account-trigger" href="/cuenta" aria-label="Mi cuenta">
-            <svg
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 21a8 8 0 0 1 16 0" />
-            </svg>
-            <span>Mi cuenta</span>
-          </a>
+          <AccountMenu supabase={supabase} user={accountUser} />
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             className="cart-button"

@@ -9,6 +9,7 @@ import {
   NewsletterPopup,
   NewsletterSection,
 } from "../components/newsletter";
+import { AccountMenu } from "../components/account-menu";
 import { AnnouncementBar } from "../components/announcement-bar";
 import { ProductCard } from "../components/product-card";
 import { createClient } from "../utils/supabase/client";
@@ -20,6 +21,7 @@ import {
   FREE_SHIPPING_THRESHOLD,
   getServientregaShippingCost,
 } from "../utils/shipping";
+import { useAccountUser } from "../utils/account-user";
 import { type Announcement, loadAnnouncements } from "../utils/announcements";
 import { getProductCategories, isInCategory } from "../utils/categories";
 import { useDiscountCode } from "../utils/discount-code";
@@ -237,13 +239,8 @@ export default function Home() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState("");
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const accountMenuRef = useRef<HTMLDivElement>(null);
   const cartCloseRef = useRef<HTMLButtonElement>(null);
-  const [accountUser, setAccountUser] = useState<{
-    email: string;
-    name: string;
-  } | null>(null);
+  const accountUser = useAccountUser(supabase);
   const discountCode = useDiscountCode(supabase, accountUser?.email);
 
   useEffect(() => {
@@ -312,29 +309,6 @@ export default function Home() {
     }
 
     loadProducts();
-  }, [supabase]);
-
-  useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      const user = session?.user;
-      if (!user) {
-        setAccountUser(null);
-        return;
-      }
-
-      const firstName =
-        typeof user.user_metadata.first_name === "string"
-          ? user.user_metadata.first_name.trim()
-          : "";
-      setAccountUser({
-        email: user.email ?? "",
-        name: firstName || user.email?.split("@")[0] || "Mi cuenta",
-      });
-    });
-
-    return () => subscription.unsubscribe();
   }, [supabase]);
 
   const categoriesWithProducts = categories.filter((category) =>
@@ -422,27 +396,6 @@ export default function Home() {
       previousFocus?.focus();
     };
   }, [cartOpen]);
-
-  useEffect(() => {
-    if (!accountMenuOpen) return;
-
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      if (!accountMenuRef.current?.contains(event.target as Node)) {
-        setAccountMenuOpen(false);
-      }
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setAccountMenuOpen(false);
-    };
-
-    document.addEventListener("pointerdown", closeOnOutsideClick);
-    window.addEventListener("keydown", closeOnEscape);
-
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsideClick);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [accountMenuOpen]);
 
   function addToCart(product: Product) {
     if (getProductAvailability(product) === "Bajo pedido") return;
@@ -594,47 +547,7 @@ export default function Home() {
         <nav className="topbar-actions" aria-label="Navegación principal">
           <a href="#catalogo">Catálogo</a>
           <a href="#como-comprar">Cómo comprar</a>
-          <div className="account-menu" ref={accountMenuRef}>
-            <button
-              className="account-trigger"
-              type="button"
-              aria-label={accountUser ? `Cuenta de ${accountUser.name}` : "Iniciar sesión"}
-              aria-expanded={accountMenuOpen}
-              aria-haspopup="true"
-              onClick={() => setAccountMenuOpen((open) => !open)}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                width="22"
-                height="22"
-                aria-hidden="true"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21a8 8 0 0 1 16 0" />
-              </svg>
-              <span>Mi cuenta</span>
-              <span className="account-caret" aria-hidden="true">⌄</span>
-            </button>
-            {accountMenuOpen && (
-              <div className="account-dropdown">
-                <p>
-                  {accountUser ? `Hola, ${accountUser.name}` : "Bienvenido a Jova Store"}
-                </p>
-                {accountUser && <small>{accountUser.email}</small>}
-                <a className="account-signin" href="/cuenta">
-                  {accountUser ? "Ver mi cuenta" : "Iniciar sesión o registrarse"}
-                </a>
-                <a className="account-orders" href="/cuenta#ordenes">
-                  {accountUser ? "Ver mis pedidos" : "Pedidos y devoluciones"}
-                </a>
-              </div>
-            )}
-          </div>
+          <AccountMenu supabase={supabase} user={accountUser} />
 
           <button
             className="cart-button"
