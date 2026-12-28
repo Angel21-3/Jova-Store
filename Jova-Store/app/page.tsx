@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type CarouselSlide, HomeCarousel } from "../components/home-carousel";
 import { DiscountCodeField } from "../components/discount-code-field";
+import { OrderTotals } from "../components/order-totals";
 import { HeaderSearch } from "../components/header-search";
 import {
   NewsletterPopup,
@@ -16,7 +17,6 @@ import {
 } from "../utils/inventory";
 import {
   FREE_SHIPPING_THRESHOLD,
-  formatShippingCost,
   getServientregaShippingCost,
 } from "../utils/shipping";
 import { useDiscountCode } from "../utils/discount-code";
@@ -499,7 +499,11 @@ export default function Home() {
   }, 0);
   const cartPayable = Math.round((cartSubtotal - codeSavings) * 100) / 100;
   const cartShippingCost = getServientregaShippingCost(cartPayable);
-  const cartTotal = cartPayable + cartShippingCost;
+  const cartRegularPrice = cart.reduce(
+    (total, item) =>
+      total + Number(item.original_price ?? item.price) * item.quantity,
+    0
+  );
   const missingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - cartPayable);
 
   const visible = useMemo(() => {
@@ -1185,32 +1189,13 @@ export default function Home() {
             {cart.length > 0 && (
               <div className="cart-footer">
                 <DiscountCodeField {...discountCode} />
-                {codePercent > 0 && codeSavings === 0 && (
-                  <p className="discount-code-note">
-                    Tus productos ya tienen una oferta igual o mejor. Guarda el
-                    código para otra compra.
-                  </p>
-                )}
-                <div className="cart-totals">
-                  <div>
-                    <span>Subtotal</span>
-                    <strong>${cartSubtotal.toFixed(2)}</strong>
-                  </div>
-                  {codeSavings > 0 && (
-                    <div className="cart-code-savings">
-                      <span>Tu código ({codePercent}%)</span>
-                      <strong>−${codeSavings.toFixed(2)}</strong>
-                    </div>
-                  )}
-                  <div>
-                    <span>Envío Servientrega</span>
-                    <strong>{formatShippingCost(cartShippingCost)}</strong>
-                  </div>
-                  <div className="cart-grand-total">
-                    <span>Total</span>
-                    <strong>${cartTotal.toFixed(2)}</strong>
-                  </div>
-                </div>
+                <OrderTotals
+                  regularPrice={cartRegularPrice}
+                  offerPrice={cartSubtotal}
+                  subtotal={cartPayable}
+                  codePercent={codePercent}
+                  shippingCost={cartShippingCost}
+                />
                 <a
                   className="checkout checkout-secondary"
                   href="/cuenta?checkout=whatsapp"

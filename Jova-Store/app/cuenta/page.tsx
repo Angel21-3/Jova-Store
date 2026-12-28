@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { CheckoutSection } from "../../components/checkout-section";
 import { SiteHeader } from "../../components/site-header";
 import { DiscountCodeField } from "../../components/discount-code-field";
+import { OrderTotals } from "../../components/order-totals";
 import {
   AccountSidebar,
   parseAccountSection,
@@ -32,6 +33,9 @@ type CartItem = {
   name: string;
   image_url?: string;
   price: number | string;
+  original_price?: number;
+  /** Price with the store's offers, without the customer's code. */
+  offer_price?: number;
   status: string;
   stock_quantity?: number;
   quantity: number;
@@ -272,6 +276,7 @@ export default function AccountPage() {
       }
 
       // A discount may have started or ended since the cart was saved.
+      const offers = applyPromotions(data ?? [], promotions);
       const currentProducts = applyPromotions(
         data ?? [],
         promotions,
@@ -280,7 +285,14 @@ export default function AccountPage() {
       setCart((current) =>
         current.map((item) => {
           const product = currentProducts.find(({ id }) => id === item.id);
-          return product ? { ...item, price: product.price } : item;
+          if (!product) return item;
+          const offer = offers.find(({ id }) => id === item.id);
+          return {
+            ...item,
+            price: product.price,
+            original_price: product.original_price,
+            offer_price: Number(offer?.price ?? product.price),
+          };
         })
       );
     }
@@ -751,6 +763,15 @@ Dirección: ${address}`;
   );
   const cartShippingCost = getServientregaShippingCost(cartSubtotal);
   const cartTotal = cartSubtotal + cartShippingCost;
+  const cartRegularPrice = cart.reduce(
+    (sum, item) =>
+      sum + Number(item.original_price ?? item.price) * item.quantity,
+    0
+  );
+  const cartOfferPrice = cart.reduce(
+    (sum, item) => sum + (item.offer_price ?? Number(item.price)) * item.quantity,
+    0
+  );
 
   const isCheckingOut =
     checkoutChannel !== null && accountSection === "ordenes";
@@ -1196,32 +1217,25 @@ Dirección: ${address}`;
                               {item.name} × {item.quantity}
                             </span>
                             <b>
+                              {item.original_price && (
+                                <del>
+                                  $
+                                  {(item.original_price * item.quantity).toFixed(2)}
+                                </del>
+                              )}
                               ${(Number(item.price) * item.quantity).toFixed(2)}
                             </b>
                           </li>
                         ))}
                       </ul>
                       <DiscountCodeField {...discountCode} />
-                      {codePercent > 0 && (
-                        <p className="discount-code-note">
-                          Los precios ya incluyen tu {codePercent}%. No se suma a
-                          otras ofertas.
-                        </p>
-                      )}
-                      <dl className="checkout-totals">
-                        <div>
-                          <dt>Subtotal</dt>
-                          <dd>${cartSubtotal.toFixed(2)}</dd>
-                        </div>
-                        <div>
-                          <dt>Envío Servientrega</dt>
-                          <dd>{formatShippingCost(cartShippingCost)}</dd>
-                        </div>
-                        <div className="checkout-grand-total">
-                          <dt>Total</dt>
-                          <dd>${cartTotal.toFixed(2)}</dd>
-                        </div>
-                      </dl>
+                      <OrderTotals
+                        regularPrice={cartRegularPrice}
+                        offerPrice={cartOfferPrice}
+                        subtotal={cartSubtotal}
+                        codePercent={codePercent}
+                        shippingCost={cartShippingCost}
+                      />
                     </CheckoutSection>
                     <PaymentInstructions supabase={supabase} total={cartTotal} />
                     <label className="receipt-upload">
