@@ -51,4 +51,14 @@ revoke execute on function public.place_order(jsonb, text, text)
 alter table public.announcements
   add column if not exists more_text text check (char_length(more_text) <= 300);
 
+-- review_order saves 'rechazado', which this check did not allow, so an order
+-- could never be rejected. The other values stay the same.
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check check (
+  status in (
+    'pendiente', 'comprobante_recibido', 'pago_confirmado', 'en_preparacion',
+    'enviado', 'entregado', 'cancelado', 'aprobado', 'rechazado'
+  )
+);
+
 notify pgrst, 'reload schema';

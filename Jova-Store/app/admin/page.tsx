@@ -1637,7 +1637,7 @@ export default function AdminPage() {
                     </section>
                   </div>
 
-                  <footer className="admin-order-footer">
+                  <div className="admin-order-footer">
                     <div className="admin-order-summary">
                       <div>
                         <span>Método de pago</span>
@@ -1727,7 +1727,7 @@ export default function AdminPage() {
                         </p>
                       )}
                     </div>
-                  </footer>
+                  </div>
                   {order.status === "aprobado" && (
                     <form
                       className="admin-shipping-form"
