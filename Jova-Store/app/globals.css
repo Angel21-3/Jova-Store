@@ -2101,3 +2101,20 @@ details.admin-shipping-form p { margin: 0; font-size: 13px; }
 .admin-reject-form > div { display: flex; flex-wrap: wrap; gap: 9px; }
 .admin-reject-form button[type="button"] { padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: white; cursor: pointer; font-weight: 750; }
 .admin-reject-reason { margin: 12px 0 0; padding: 11px 13px; border-radius: 9px; background: #fbeaea; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* Quotes */
+.quote-new { width: 100%; max-width: 280px; margin-bottom: 22px; }
+.quote-pending { color: #8b2020 !important; font-weight: 750; }
+.quote-paid { color: #13643f !important; font-weight: 750; }
+.quote-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.quote-pair label, .quote-pair input { min-width: 0; }
+.admin-account-form h3 { margin: 12px 0 0; font-size: 19px; }
+.quote-row { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fcfaff; }
+.quote-row legend { padding: 0 6px; color: var(--purple); font-size: 13px; font-weight: 800; }
+.quote-remove { justify-self: start; padding: 4px 0; border: 0; background: none; color: #8b2020; cursor: pointer; font-size: 14px; font-weight: 750; }
+.quote-add { min-height: 46px; padding: 0 16px; border: 1.5px dashed var(--purple); border-radius: 10px; background: white; color: var(--purple); cursor: pointer; font-weight: 800; }
+.quote-totals { display: grid; gap: 8px; margin: 8px 0 0; padding: 16px; border-radius: 12px; background: var(--lavender); }
+.quote-totals div { display: flex; justify-content: space-between; gap: 12px; }
+.quote-totals dd { margin: 0; font-weight: 800; }
+.quote-totals div:last-child { padding-top: 8px; border-top: 1px solid #c9b6dd; color: var(--purple-dark); font-size: 19px; font-weight: 850; }
+@media (max-width: 480px) { .quote-pair input { padding-inline: 10px; } }

@@ -1,0 +1,69 @@
+export type QuoteItem = {
+  name: string;
+  description: string;
+  quantity: number;
+  price: number;
+};
+
+export type QuotePayment = { date: string; detail: string; amount: number };
+
+export type Quote = {
+  id: string;
+  quote_number: number;
+  customer_name: string;
+  customer_phone: string | null;
+  quote_date: string;
+  items: QuoteItem[];
+  payments: QuotePayment[];
+  shipping_cost: number;
+  notes: string | null;
+};
+
+export const QUOTE_COLUMNS =
+  "id,quote_number,customer_name,customer_phone,quote_date,items,payments,shipping_cost,notes";
+
+type QuoteAmounts = {
+  items: { quantity: number; price: number }[];
+  payments: { amount: number }[];
+  shipping_cost: number;
+};
+
+const toCents = (value: number) => Math.round((Number(value) || 0) * 100);
+
+/** Added in cents, so decimals never leave a balance of one cent. */
+export function getQuoteTotals(quote: QuoteAmounts) {
+  const subtotal = quote.items.reduce(
+    (sum, item) => sum + toCents(item.price) * (Number(item.quantity) || 0),
+    0
+  );
+  const total = subtotal + toCents(quote.shipping_cost);
+  const paid = quote.payments.reduce(
+    (sum, payment) => sum + toCents(payment.amount),
+    0
+  );
+  return {
+    subtotal: subtotal / 100,
+    total: total / 100,
+    paid: paid / 100,
+    balance: Math.max(0, total - paid) / 100,
+  };
+}
+
+export function formatQuoteNumber(quoteNumber: number) {
+  return `PF${String(quoteNumber).padStart(4, "0")}`;
+}
+
+export function formatMoney(value: number) {
+  return `$${value.toFixed(2)}`;
+}
+
+/** Turns 2026-12-28 into 28/12/2026 without moving it to another time zone. */
+export function formatQuoteDate(date: string) {
+  return date.split("-").reverse().join("/");
+}
+
+export function getToday() {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
