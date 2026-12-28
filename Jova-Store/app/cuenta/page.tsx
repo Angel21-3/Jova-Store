@@ -5,6 +5,12 @@ import type { User } from "@supabase/supabase-js";
 import { CheckoutSection } from "../../components/checkout-section";
 import { SiteHeader } from "../../components/site-header";
 import { DiscountCodeField } from "../../components/discount-code-field";
+import {
+  AccountSidebar,
+  parseAccountSection,
+  type AccountSection,
+} from "../../components/account-sidebar";
+import { CustomerOrders, type Order } from "../../components/customer-orders";
 import { AuthCard, PasswordField } from "../../components/auth-card";
 import { PasswordStrength } from "../../components/password-strength";
 import { checkPassword } from "../../utils/password-strength";
@@ -31,30 +37,6 @@ type CartItem = {
   quantity: number;
 };
 
-type OrderItem = {
-  product_name: string;
-  image_url: string | null;
-  quantity: number;
-  unit_price: number | string;
-  subtotal: number | string;
-};
-
-type Order = {
-  id: string;
-  order_sequence: number | string;
-  total: number | string;
-  shipping_cost: number | string;
-  status: string;
-  shipping_status: string | null;
-  tracking_url: string | null;
-  source: string;
-  payment_method: string;
-  created_at: string;
-  receipt_path: string | null;
-  receipt_url?: string;
-  order_items: OrderItem[];
-};
-
 type CustomerProfile = {
   first_name: string;
   last_name: string;
@@ -65,46 +47,15 @@ type CustomerProfile = {
 };
 
 type CheckoutChannel = "web" | "whatsapp";
-type AccountSection =
-  | "ordenes"
-  | "informacion-personal"
-  | "direcciones-envio"
-  | "tarjetas-guardadas"
-  | "cambiar-contrasena"
-  | "seguridad-cuenta"
-  | "preferencias-comunicacion"
-  | "tarjetas-regalo";
-
-const ACCOUNT_SECTIONS: AccountSection[] = [
-  "ordenes",
-  "informacion-personal",
-  "direcciones-envio",
-  "tarjetas-guardadas",
-  "cambiar-contrasena",
-  "seguridad-cuenta",
-  "preferencias-comunicacion",
-  "tarjetas-regalo",
-];
-
 function getAccountSectionFromUrl(): AccountSection {
   if (typeof window === "undefined") return "ordenes";
-  const section = new URLSearchParams(window.location.search).get("seccion");
-  return ACCOUNT_SECTIONS.find((candidate) => candidate === section) ?? "ordenes";
+  return parseAccountSection(
+    new URLSearchParams(window.location.search).get("seccion")
+  );
 }
 
 const WHATSAPP = "593990343496";
 const RESEND_CONFIRMATION_COOLDOWN_SECONDS = 60;
-const ORDER_STATUS_LABELS: Record<string, string> = {
-  pendiente: "Pendiente de aprobación",
-  aprobado: "Aprobado",
-  rechazado: "Rechazado",
-};
-const SHIPPING_STATUS_LABELS: Record<string, string> = {
-  pedido_recibido: "Pedido recibido",
-  recogido: "Recogido",
-  en_transito: "En tránsito",
-  entregado: "Entregado",
-};
 
 export default function AccountPage() {
   const [supabase] = useState(() => createClient());
@@ -1034,111 +985,23 @@ Dirección: ${address}`;
             }
           >
             {!isCheckingOut && (
-            <aside className="account-sidebar">
-              <h2>Administrar cuenta</h2>
-              <nav aria-label="Administrar cuenta">
-                <a
-                  href="?seccion=ordenes"
-                  aria-current={accountSection === "ordenes" ? "page" : undefined}
-                  onClick={(event) => navigateAccountSection(event, "ordenes")}
-                >
-                  Historial de compras
-                </a>
-                <a
-                  href="?seccion=informacion-personal"
-                  aria-current={
-                    accountSection === "informacion-personal" ? "page" : undefined
-                  }
-                  onClick={(event) =>
-                    navigateAccountSection(event, "informacion-personal")
-                  }
-                >
-                  Información personal
-                </a>
-                <a
-                  href="?seccion=direcciones-envio"
-                  aria-current={
-                    accountSection === "direcciones-envio" ? "page" : undefined
-                  }
-                  onClick={(event) =>
-                    navigateAccountSection(event, "direcciones-envio")
-                  }
-                >
-                  Direcciones de envío
-                </a>
-                <a
-                  href="?seccion=tarjetas-guardadas"
-                  aria-current={
-                    accountSection === "tarjetas-guardadas" ? "page" : undefined
-                  }
-                  onClick={(event) =>
-                    navigateAccountSection(event, "tarjetas-guardadas")
-                  }
-                >
-                  Tarjetas guardadas
-                </a>
-                <a
-                  href="?seccion=cambiar-contrasena"
-                  aria-current={
-                    accountSection === "cambiar-contrasena" ? "page" : undefined
-                  }
-                  onClick={(event) =>
-                    navigateAccountSection(event, "cambiar-contrasena")
-                  }
-                >
-                  Cambiar contraseña
-                </a>
-                <a
-                  href="?seccion=seguridad-cuenta"
-                  aria-current={
-                    accountSection === "seguridad-cuenta" ? "page" : undefined
-                  }
-                  onClick={(event) =>
-                    navigateAccountSection(event, "seguridad-cuenta")
-                  }
-                >
-                  Seguridad de la cuenta
-                </a>
-                <a
-                  href="?seccion=preferencias-comunicacion"
-                  aria-current={
-                    accountSection === "preferencias-comunicacion"
-                      ? "page"
-                      : undefined
-                  }
-                  onClick={(event) =>
-                    navigateAccountSection(event, "preferencias-comunicacion")
-                  }
-                >
-                  Preferencias de comunicación
-                </a>
-                <a
-                  className="account-sidebar-emphasis"
-                  href="?seccion=tarjetas-regalo"
-                  aria-current={
-                    accountSection === "tarjetas-regalo" ? "page" : undefined
-                  }
-                  onClick={(event) =>
-                    navigateAccountSection(event, "tarjetas-regalo")
-                  }
-                >
-                  Tarjetas de regalo
-                </a>
-              </nav>
-            </aside>
+              <AccountSidebar
+                name={`${firstName} ${lastName}`.trim()}
+                email={userEmail}
+                current={accountSection}
+                onNavigate={navigateAccountSection}
+                onLogout={logout}
+              />
             )}
 
             <div className="account-dashboard-main">
             {!isCheckingOut && (
-            <div className="account-title-row">
-              <div>
-                <p className="eyebrow">MI CUENTA</p>
-                <h1>Hola, {userEmail}</h1>
+              <div className="account-title-row">
+                <h1>{firstName ? `Hola, ${firstName.split(" ")[0]}` : "Mi cuenta"}</h1>
+                {accountSection === "ordenes" && orders.length > 0 && (
+                  <p>Aquí puedes ver cómo va cada pedido.</p>
+                )}
               </div>
-              <button className="account-logout" onClick={logout}>
-                Cerrar sesión
-              </button>
-            </div>
             )}
 
             {accountSection === "ordenes" &&
@@ -1411,10 +1274,12 @@ Dirección: ${address}`;
 
             {accountSection === "informacion-personal" && (
               <section className="account-card account-settings-card">
-              <p className="eyebrow">TU PERFIL</p>
-              <h2>Información personal</h2>
-              <p className="account-description">{userEmail}</p>
+              <h2>Mis datos</h2>
+              <p className="account-description">
+                Los usamos para llenar tus próximos pedidos por ti.
+              </p>
               <form className="account-form" onSubmit={saveAccountDetails}>
+                <div className="checkout-fields">
                 <label>
                   Nombre
                   <input
@@ -1458,6 +1323,7 @@ Dirección: ${address}`;
                     required
                   />
                 </label>
+                </div>
                 <button className="account-submit" disabled={saving}>
                   {saving ? "Guardando..." : "Guardar información"}
                 </button>
@@ -1467,8 +1333,10 @@ Dirección: ${address}`;
 
             {accountSection === "direcciones-envio" && (
               <section className="account-card account-settings-card">
-                <p className="eyebrow">ENTREGA</p>
-                <h2>Direcciones de envío</h2>
+                <h2>Dirección de envío</h2>
+                <p className="account-description">
+                  Aquí enviaremos tus Funkos por Servientrega.
+                </p>
                 <form className="account-form" onSubmit={saveAccountDetails}>
                   <label>
                     Ciudad
@@ -1496,24 +1364,12 @@ Dirección: ${address}`;
               </section>
             )}
 
-            {accountSection === "tarjetas-guardadas" && (
-              <section className="account-card account-settings-card">
-              <h2>Tarjetas guardadas</h2>
-              <p className="account-description">
-                Por seguridad, Jova Store no almacena datos de tarjetas. El
-                método de pago disponible es transferencia.
-              </p>
-              </section>
-            )}
-
             {accountSection === "cambiar-contrasena" && (
               <section className="account-card account-settings-card">
-              <p className="eyebrow">
-                SEGURIDAD DE LA CUENTA
-              </p>
               <h2>Cambiar contraseña</h2>
               <p className="account-description">
-                Te enviaremos un enlace seguro a {userEmail}.
+                Enviaremos un enlace a <strong>{userEmail}</strong>. Ábrelo en este
+                mismo navegador para elegir tu contraseña nueva.
               </p>
               <button
                 className="account-submit"
@@ -1521,188 +1377,20 @@ Dirección: ${address}`;
                 onClick={sendPasswordChangeLink}
                 disabled={saving}
               >
-                {saving ? "Enviando..." : "Enviar enlace para cambiar contraseña"}
+                {saving ? "Enviando..." : "Enviarme el enlace"}
               </button>
               </section>
             )}
 
-            {accountSection === "seguridad-cuenta" && (
-              <section className="account-card account-settings-card">
-                <p className="eyebrow">PROTECCIÓN</p>
-                <h2>Seguridad de la cuenta</h2>
-                <p className="account-description">
-                  Tu acceso está protegido por tu contraseña y la verificación
-                  segura de Jova Store. Si no reconoces actividad en tu cuenta,
-                  cambia tu contraseña.
-                </p>
-                <button
-                  className="account-submit"
-                  type="button"
-                  onClick={sendPasswordChangeLink}
-                  disabled={saving}
-                >
-                  {saving
-                    ? "Enviando..."
-                    : "Enviar enlace para cambiar contraseña"}
-                </button>
-              </section>
+            {message && (
+              <p className="account-message account-notice" role="status">
+                {message}
+              </p>
             )}
-
-            {accountSection === "preferencias-comunicacion" && (
-              <section
-                className="account-card account-settings-card"
-              >
-                <h2>Preferencias de comunicación</h2>
-                <p className="account-description">
-                  Esta opción estará disponible próximamente.
-                </p>
-              </section>
-            )}
-            {accountSection === "tarjetas-regalo" && (
-              <section
-                className="account-card account-settings-card"
-              >
-                <h2>Tarjetas de regalo</h2>
-                <p className="account-description">
-                  Las tarjetas de regalo aún no están disponibles en la tienda.
-                </p>
-              </section>
-            )}
-
-            {message && <p className="account-message account-notice">{message}</p>}
 
             {accountSection === "ordenes" && (
-              <section className="account-orders">
-              <h2>Historial de pedidos</h2>
-              {orders.length === 0 ? (
-                <p className="account-description">Todavía no tienes pedidos.</p>
-              ) : (
-                orders.map((order) => {
-                  const orderItems = order.order_items ?? [];
-                  const itemCount = orderItems.reduce(
-                    (count, item) => count + item.quantity,
-                    0
-                  );
-                  return (
-                    <article className="customer-order" key={order.id}>
-                      <div className="customer-order-top">
-                        <strong>
-                          Pedido realizado el{" "}
-                          {new Date(order.created_at).toLocaleDateString(
-                            "es-EC",
-                            { day: "numeric", month: "short", year: "numeric" }
-                          )}
-                        </strong>
-                        <strong className="customer-order-number">
-                          {formatOrderNumber(order.order_sequence)}
-                        </strong>
-                      </div>
-                      <div className={`customer-order-status ${order.status}`}>
-                        <span
-                          aria-hidden="true"
-                          className="customer-order-status-icon"
-                        >
-                          {order.status === "aprobado"
-                            ? "✓"
-                            : order.status === "rechazado"
-                              ? "×"
-                              : "…"}
-                        </span>
-                        <strong>
-                          {ORDER_STATUS_LABELS[order.status] ?? order.status} ·{" "}
-                          {itemCount} {itemCount === 1 ? "artículo" : "artículos"}
-                        </strong>
-                      </div>
-                      {order.status === "aprobado" && (
-                        <div className="customer-order-shipping">
-                          <strong>
-                            Envío:{" "}
-                            {SHIPPING_STATUS_LABELS[order.shipping_status ?? ""] ??
-                              order.shipping_status ??
-                              "Pedido recibido"}
-                          </strong>
-                          {order.tracking_url ? (
-                            <a
-                              href={order.tracking_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`Abrir seguimiento del pedido ${formatOrderNumber(order.order_sequence)}`}
-                            >
-                              Abrir enlace de rastreo
-                            </a>
-                          ) : (
-                            <span>
-                              El enlace de rastreo estará disponible cuando se
-                              despache el pedido.
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      <div className="customer-order-products">
-                        {orderItems.map((item, index) =>
-                          item.image_url ? (
-                            <img
-                              key={`${order.id}-${index}`}
-                              src={item.image_url}
-                              alt={item.product_name}
-                              loading="lazy"
-                            />
-                          ) : (
-                            <div
-                              className="customer-order-product-placeholder"
-                              key={`${order.id}-${index}`}
-                              aria-label={item.product_name}
-                            >
-                              {item.product_name.slice(0, 1)}
-                            </div>
-                          )
-                        )}
-                      </div>
-                      <details className="customer-order-details">
-                        <summary>Detalles del pedido</summary>
-                        <p>
-                          Canal:{" "}
-                          {order.source === "whatsapp" ? "WhatsApp" : "Tienda"}
-                        </p>
-                        <p>Método de pago: {order.payment_method}</p>
-                        <ul>
-                          {orderItems.map((item, index) => (
-                            <li key={`${order.id}-detail-${index}`}>
-                              {item.product_name} × {item.quantity} — $
-                              {Number(item.subtotal).toFixed(2)}
-                            </li>
-                          ))}
-                        </ul>
-                        <p>
-                          Subtotal: $
-                          {orderItems
-                            .reduce(
-                              (sum, item) => sum + Number(item.subtotal),
-                              0
-                            )
-                            .toFixed(2)}
-                        </p>
-                        <p>
-                          Envío Servientrega:{" "}
-                          {formatShippingCost(Number(order.shipping_cost))}
-                        </p>
-                        <strong>Total: ${Number(order.total).toFixed(2)}</strong>
-                        {order.receipt_url && (
-                          <p>
-                            <a
-                              href={order.receipt_url}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Ver comprobante adjunto
-                            </a>
-                          </p>
-                        )}
-                      </details>
-                    </article>
-                  );
-                })
-              )}
+              <section className="account-orders" aria-label="Mis pedidos">
+                <CustomerOrders orders={orders} whatsapp={WHATSAPP} />
               </section>
             )}
             </div>
