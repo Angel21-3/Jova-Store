@@ -2,6 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
 import { downloadQuoteImage } from "../utils/quote-image";
 import {
@@ -13,23 +14,35 @@ import {
   isQuotePaid,
   matchesQuote,
   type Quote,
+  type QuotePayment,
   QUOTE_COLUMNS,
 } from "../utils/quotes";
+import { QuotePaymentForm } from "./quote-payment-form";
 
 type QuotesAdminProps = {
   supabase: SupabaseClient;
   products: { id: string; name: string; price: number | string }[];
 };
 
-// Numbers stay as text while they are typed.
+// Numbers stay as text while they are typed. What was already saved starts
+// closed, as one line, so a long quote needs little scrolling.
 type DraftItem = {
   key: string;
+  open: boolean;
   name: string;
   description: string;
+  showDescription: boolean;
   quantity: string;
   price: string;
 };
-type DraftPayment = { key: string; date: string; detail: string; amount: string };
+type DraftPart = "client" | "items" | "payments";
+type DraftPayment = {
+  key: string;
+  open: boolean;
+  date: string;
+  detail: string;
+  amount: string;
+};
 type Draft = {
   id: string | null;
   number: number | null;
@@ -44,14 +57,17 @@ type Draft = {
 
 const newItem = (): DraftItem => ({
   key: crypto.randomUUID(),
+  open: true,
   name: "",
   description: "",
+  showDescription: false,
   quantity: "1",
   price: "",
 });
 
 const newPayment = (): DraftPayment => ({
   key: crypto.randomUUID(),
+  open: true,
   date: getToday(),
   detail: "",
   amount: "",
@@ -78,13 +94,16 @@ function toDraft(quote: Quote): Draft {
     date: quote.quote_date,
     items: quote.items.map((item) => ({
       key: crypto.randomUUID(),
+      open: false,
       name: item.name,
       description: item.description,
+      showDescription: Boolean(item.description),
       quantity: String(item.quantity),
       price: String(item.price),
     })),
     payments: quote.payments.map((payment) => ({
       key: crypto.randomUUID(),
+      open: false,
       date: payment.date,
       detail: payment.detail,
       amount: String(payment.amount),
@@ -115,12 +134,24 @@ function toValues(draft: Draft) {
   };
 }
 
+/** A closed row is not validated, so it only closes when it is complete. */
+function isRowComplete(button: HTMLButtonElement) {
+  // A fieldset does not check its own fields.
+  const invalid = button
+    .closest("fieldset")
+    ?.querySelector<HTMLInputElement>("input:invalid, textarea:invalid");
+  invalid?.reportValidity();
+  return !invalid;
+}
+
 export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [search, setSearch] = useState("");
   const [showPaid, setShowPaid] = useState(false);
+  const [payingId, setPayingId] = useState<string | null>(null);
+  const [part, setPart] = useState<DraftPart>("client");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -132,7 +163,9 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
 
     setLoading(false);
     if (error) {
-      setMessage(`No se pudieron cargar las proformas. ${getErrorMessage(error)}`);
+      setMessage(
+        `No se pudieron cargar las proformas. ${getErrorMessage(error)}`,
+      );
       return;
     }
     setQuotes((data ?? []) as Quote[]);
@@ -146,6 +179,9 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
 
   function openDraft(next: Draft | null) {
     setDraft(next);
+    setPayingId(null);
+    // An existing quote is opened to add something to it.
+    setPart(next?.id ? "items" : "client");
     setMessage("");
     window.scrollTo(0, 0);
   }
@@ -160,9 +196,9 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
         current && {
           ...current,
           items: current.items.map((item) =>
-            item.key === key ? { ...item, ...values } : item
+            item.key === key ? { ...item, ...values } : item,
           ),
-        }
+        },
     );
   }
 
@@ -172,9 +208,9 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
         current && {
           ...current,
           payments: current.payments.map((payment) =>
-            payment.key === key ? { ...payment, ...values } : payment
+            payment.key === key ? { ...payment, ...values } : payment,
           ),
-        }
+        },
     );
   }
 
@@ -197,6 +233,72 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
     }
   }
 
+  async function addPayment(quote: Quote, payment: QuotePayment) {
+    setMessage("");
+    // Read it again, so a payment added on another device is not lost.
+    const { data: current, error: readError } = await supabase
+      .from("quotes")
+      .select(QUOTE_COLUMNS)
+      .eq("id", quote.id)
+      .maybeSingle();
+    if (readError || !current) {
+      setMessage(
+        `No se pudo guardar el abono. ${getErrorMessage(readError, NO_PERMISSION)}`,
+      );
+      return;
+    }
+
+    const latest = current as Quote;
+    const { balance } = getQuoteTotals(latest);
+    if (payment.amount > balance) {
+      setPayingId(null);
+      setMessage(
+        `El abono no se guardó: la proforma cambió y ahora debe ${formatMoney(balance)}.`,
+      );
+      await loadAll();
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("quotes")
+      .update({ payments: [...latest.payments, payment] })
+      .eq("id", quote.id)
+      .select(QUOTE_COLUMNS);
+    if (error || !data?.length) {
+      setMessage(
+        `No se pudo guardar el abono. ${getErrorMessage(error, NO_PERMISSION)}`,
+      );
+      return;
+    }
+
+    const saved = data[0] as Quote;
+    const paid = isQuotePaid(saved);
+    setPayingId(null);
+    setShowPaid(paid);
+    setMessage(
+      `Abono de ${formatMoney(payment.amount)} confirmado. ${formatQuoteNumber(saved.quote_number)} ${
+        paid
+          ? "quedó pagada."
+          : `ahora debe ${formatMoney(getQuoteTotals(saved).balance)}.`
+      }`,
+    );
+    await loadAll();
+    window.scrollTo(0, 0);
+  }
+
+  // A hidden field cannot show its error, so open the section that has it.
+  function showInvalidField(event: FormEvent<HTMLFormElement>) {
+    const first = event.currentTarget.querySelector(
+      "input:invalid, textarea:invalid",
+    );
+    if (event.target !== first) return;
+    const invalidPart =
+      first?.closest<HTMLElement>("[data-part]")?.dataset.part;
+    if (invalidPart && invalidPart !== part) {
+      flushSync(() => setPart(invalidPart as DraftPart));
+    }
+  }
+
   async function saveQuote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft) return;
@@ -212,7 +314,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
 
     if (error || !data?.length) {
       setMessage(
-        `No se pudo guardar la proforma. ${getErrorMessage(error, NO_PERMISSION)}`
+        `No se pudo guardar la proforma. ${getErrorMessage(error, NO_PERMISSION)}`,
       );
       setSaving(false);
       return;
@@ -224,7 +326,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
     // Show the section where the quote is now.
     setShowPaid(paid);
     setMessage(
-      `Proforma ${formatQuoteNumber(saved.quote_number)} guardada${paid ? " en Pagadas" : ""}.`
+      `Proforma ${formatQuoteNumber(saved.quote_number)} guardada${paid ? " en Pagadas" : ""}.`,
     );
     if (downloads) await download(saved);
     await loadAll();
@@ -233,7 +335,9 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
 
   async function deleteQuote(quote: Quote) {
     const label = `${formatQuoteNumber(quote.quote_number)} de ${quote.customer_name}`;
-    if (!window.confirm(`¿Eliminar la proforma ${label}? No se puede recuperar.`)) {
+    if (
+      !window.confirm(`¿Eliminar la proforma ${label}? No se puede recuperar.`)
+    ) {
       return;
     }
 
@@ -244,7 +348,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
       .select("id");
     if (error || !data?.length) {
       setMessage(
-        `No se pudo eliminar la proforma. ${getErrorMessage(error, NO_PERMISSION)}`
+        `No se pudo eliminar la proforma. ${getErrorMessage(error, NO_PERMISSION)}`,
       );
       return;
     }
@@ -274,7 +378,9 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
           Nueva proforma
         </button>
         {!loading && quotes.length === 0 && (
-          <p>Todavía no hay proformas. Crea la primera con el botón de arriba.</p>
+          <p>
+            Todavía no hay proformas. Crea la primera con el botón de arriba.
+          </p>
         )}
         {quotes.length > 0 && (
           <label className="quote-search">
@@ -288,7 +394,11 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
           </label>
         )}
         {quotes.length > 0 && (
-          <div className="quote-tabs" role="group" aria-label="Estado de las proformas">
+          <div
+            className="quote-tabs"
+            role="group"
+            aria-label="Estado de las proformas"
+          >
             <button
               type="button"
               aria-pressed={!showPaid}
@@ -336,16 +446,35 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
                   </span>
                 </div>
                 <div className="admin-account-actions">
+                  {balance > 0 && payingId !== quote.id && (
+                    <button
+                      className="quote-pay"
+                      type="button"
+                      onClick={() => setPayingId(quote.id)}
+                    >
+                      Abonar o pagar
+                    </button>
+                  )}
                   <button type="button" onClick={() => void download(quote)}>
                     Descargar
                   </button>
-                  <button type="button" onClick={() => openDraft(toDraft(quote))}>
+                  <button
+                    type="button"
+                    onClick={() => openDraft(toDraft(quote))}
+                  >
                     Editar
                   </button>
                   <button type="button" onClick={() => void deleteQuote(quote)}>
                     Eliminar
                   </button>
                 </div>
+                {payingId === quote.id && (
+                  <QuotePaymentForm
+                    quote={quote}
+                    onSave={(payment) => addPayment(quote, payment)}
+                    onClose={() => setPayingId(null)}
+                  />
+                )}
               </li>
             );
           })}
@@ -359,219 +488,369 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   return (
     <div className="admin-accounts">
       {notice}
-      <form className="account-form admin-account-form" onSubmit={saveQuote}>
+      <form
+        className="account-form admin-account-form"
+        onSubmit={saveQuote}
+        onInvalidCapture={showInvalidField}
+      >
         <h2>
           {draft.number
             ? `Editar proforma ${formatQuoteNumber(draft.number)}`
             : "Nueva proforma"}
         </h2>
-        <label>
-          Cliente
-          <input
-            value={draft.customerName}
-            onChange={(event) => change({ customerName: event.target.value })}
-            minLength={2}
-            maxLength={120}
-            required
-          />
-        </label>
-        <div className="quote-pair">
+        <div
+          className="quote-tabs"
+          role="group"
+          aria-label="Partes de la proforma"
+        >
+          <button
+            type="button"
+            aria-pressed={part === "client"}
+            onClick={() => setPart("client")}
+          >
+            Cliente
+          </button>
+          <button
+            type="button"
+            aria-pressed={part === "items"}
+            onClick={() => setPart("items")}
+          >
+            Productos <b>{draft.items.length}</b>
+          </button>
+          <button
+            type="button"
+            aria-pressed={part === "payments"}
+            onClick={() => setPart("payments")}
+          >
+            Abonos <b>{draft.payments.length}</b>
+          </button>
+        </div>
+
+        <div
+          className="quote-section"
+          data-part="client"
+          hidden={part !== "client"}
+        >
           <label>
-            Teléfono (opcional)
+            Cliente
             <input
-              type="tel"
-              value={draft.customerPhone}
-              onChange={(event) => change({ customerPhone: event.target.value })}
-              maxLength={30}
+              value={draft.customerName}
+              onChange={(event) => change({ customerName: event.target.value })}
+              minLength={2}
+              maxLength={120}
+              required
             />
           </label>
+          <div className="quote-pair">
+            <label>
+              Teléfono (opcional)
+              <input
+                type="tel"
+                value={draft.customerPhone}
+                onChange={(event) =>
+                  change({ customerPhone: event.target.value })
+                }
+                maxLength={30}
+              />
+            </label>
+            <label>
+              Fecha
+              <input
+                type="date"
+                value={draft.date}
+                onChange={(event) => change({ date: event.target.value })}
+                required
+              />
+            </label>
+          </div>
+
           <label>
-            Fecha
+            Notas para el cliente (opcional)
+            <textarea
+              value={draft.notes}
+              onChange={(event) => change({ notes: event.target.value })}
+              maxLength={500}
+              rows={3}
+            />
+          </label>
+          {!draft.id && (
+            <button
+              className="quote-add"
+              type="button"
+              onClick={() => setPart("items")}
+            >
+              Seguir con los productos
+            </button>
+          )}
+        </div>
+
+        <div
+          className="quote-section"
+          data-part="items"
+          hidden={part !== "items"}
+        >
+          <p className="admin-promo-example">
+            Escribe cualquier producto bajo pedido. Si ya está en tu tienda,
+            elígelo de la lista y se llena el precio.
+          </p>
+          <datalist id="quote-products">
+            {products.map((product) => (
+              <option key={product.id} value={product.name} />
+            ))}
+          </datalist>
+          {draft.items.map((item, index) =>
+            !item.open ? (
+              <button
+                className="quote-line"
+                key={item.key}
+                type="button"
+                onClick={() => changeItem(item.key, { open: true })}
+              >
+                <span>
+                  <strong>{item.name}</strong>
+                  {item.quantity} × {formatMoney(Number(item.price))}
+                </span>
+                <b>Cambiar</b>
+              </button>
+            ) : (
+              <fieldset className="quote-row" key={item.key}>
+                <legend>Producto {index + 1}</legend>
+                <div className="quote-item">
+                  <label>
+                    Nombre
+                    <input
+                      value={item.name}
+                      onChange={(event) =>
+                        changeItemName(item, event.target.value)
+                      }
+                      list="quote-products"
+                      maxLength={120}
+                      // Only a product that was just added starts without a name.
+                      autoFocus={!item.name}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Cantidad
+                    <input
+                      type="number"
+                      value={item.quantity}
+                      onChange={(event) =>
+                        changeItem(item.key, { quantity: event.target.value })
+                      }
+                      min={1}
+                      max={999}
+                      step={1}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Precio ($)
+                    <input
+                      type="number"
+                      value={item.price}
+                      onChange={(event) =>
+                        changeItem(item.key, { price: event.target.value })
+                      }
+                      min={0}
+                      max={99999}
+                      step="0.01"
+                      required
+                    />
+                  </label>
+                </div>
+                {item.showDescription && (
+                  <label>
+                    Descripción
+                    <textarea
+                      value={item.description}
+                      onChange={(event) =>
+                        changeItem(item.key, {
+                          description: event.target.value,
+                        })
+                      }
+                      placeholder="Ejemplo: edición especial, llega en 3 semanas"
+                      maxLength={300}
+                      rows={2}
+                      autoFocus={!item.description}
+                    />
+                  </label>
+                )}
+                <div className="quote-row-actions">
+                  <button
+                    className="quote-describe"
+                    type="button"
+                    onClick={(event) => {
+                      if (isRowComplete(event.currentTarget)) {
+                        changeItem(item.key, { open: false });
+                      }
+                    }}
+                  >
+                    Listo
+                  </button>
+                  {!item.showDescription && (
+                    <button
+                      className="quote-describe"
+                      type="button"
+                      onClick={() =>
+                        changeItem(item.key, { showDescription: true })
+                      }
+                    >
+                      + Descripción
+                    </button>
+                  )}
+                  {draft.items.length > 1 && (
+                    <button
+                      className="quote-remove"
+                      type="button"
+                      onClick={() =>
+                        change({
+                          items: draft.items.filter(
+                            ({ key }) => key !== item.key,
+                          ),
+                        })
+                      }
+                    >
+                      Quitar
+                    </button>
+                  )}
+                </div>
+              </fieldset>
+            ),
+          )}
+          <button
+            className="quote-add"
+            type="button"
+            disabled={draft.items.length >= 100}
+            onClick={() => change({ items: [...draft.items, newItem()] })}
+          >
+            + Agregar producto
+          </button>
+          <label>
+            Envío / entrega ($)
             <input
-              type="date"
-              value={draft.date}
-              onChange={(event) => change({ date: event.target.value })}
+              type="number"
+              value={draft.shippingCost}
+              onChange={(event) => change({ shippingCost: event.target.value })}
+              min={0}
+              max={99999}
+              step="0.01"
               required
             />
           </label>
         </div>
 
-        <h3>Productos</h3>
-        <p className="admin-promo-example">
-          Escribe cualquier producto bajo pedido. Si ya está en tu tienda,
-          elígelo de la lista y se llena el precio.
-        </p>
-        <datalist id="quote-products">
-          {products.map((product) => (
-            <option key={product.id} value={product.name} />
-          ))}
-        </datalist>
-        {draft.items.map((item, index) => (
-          <fieldset className="quote-row" key={item.key}>
-            <legend>Producto {index + 1}</legend>
-            <label>
-              Nombre
-              <input
-                value={item.name}
-                onChange={(event) => changeItemName(item, event.target.value)}
-                list="quote-products"
-                maxLength={120}
-                required
-              />
-            </label>
-            <label>
-              Descripción (opcional)
-              <textarea
-                value={item.description}
-                onChange={(event) =>
-                  changeItem(item.key, { description: event.target.value })
-                }
-                placeholder="Ejemplo: edición especial, llega en 3 semanas"
-                maxLength={300}
-                rows={2}
-              />
-            </label>
-            <div className="quote-pair">
-              <label>
-                Cantidad
-                <input
-                  type="number"
-                  value={item.quantity}
-                  onChange={(event) =>
-                    changeItem(item.key, { quantity: event.target.value })
-                  }
-                  min={1}
-                  max={999}
-                  step={1}
-                  required
-                />
-              </label>
-              <label>
-                Precio de cada uno ($)
-                <input
-                  type="number"
-                  value={item.price}
-                  onChange={(event) =>
-                    changeItem(item.key, { price: event.target.value })
-                  }
-                  min={0}
-                  max={99999}
-                  step="0.01"
-                  required
-                />
-              </label>
-            </div>
-            {draft.items.length > 1 && (
-              <button
-                className="quote-remove"
-                type="button"
-                onClick={() =>
-                  change({
-                    items: draft.items.filter(({ key }) => key !== item.key),
-                  })
-                }
-              >
-                Quitar producto
-              </button>
-            )}
-          </fieldset>
-        ))}
-        <button
-          className="quote-add"
-          type="button"
-          disabled={draft.items.length >= 100}
-          onClick={() => change({ items: [...draft.items, newItem()] })}
+        <div
+          className="quote-section"
+          data-part="payments"
+          hidden={part !== "payments"}
         >
-          + Agregar producto
-        </button>
-        <label>
-          Envío / entrega ($)
-          <input
-            type="number"
-            value={draft.shippingCost}
-            onChange={(event) => change({ shippingCost: event.target.value })}
-            min={0}
-            max={99999}
-            step="0.01"
-            required
-          />
-        </label>
-
-        <h3>Abonos</h3>
-        {draft.payments.map((payment, index) => (
-          <fieldset className="quote-row" key={payment.key}>
-            <legend>Abono {index + 1}</legend>
-            <div className="quote-pair">
-              <label>
-                Fecha
-                <input
-                  type="date"
-                  value={payment.date}
-                  onChange={(event) =>
-                    changePayment(payment.key, { date: event.target.value })
-                  }
-                  required
-                />
-              </label>
-              <label>
-                Valor ($)
-                <input
-                  type="number"
-                  value={payment.amount}
-                  onChange={(event) =>
-                    changePayment(payment.key, { amount: event.target.value })
-                  }
-                  min="0.01"
-                  max={99999}
-                  step="0.01"
-                  required
-                />
-              </label>
-            </div>
-            <label>
-              Detalle (opcional)
-              <input
-                value={payment.detail}
-                onChange={(event) =>
-                  changePayment(payment.key, { detail: event.target.value })
-                }
-                placeholder="Ejemplo: transferencia, descuento"
-                maxLength={120}
-              />
-            </label>
-            <button
-              className="quote-remove"
-              type="button"
-              onClick={() =>
-                change({
-                  payments: draft.payments.filter(
-                    ({ key }) => key !== payment.key
-                  ),
-                })
-              }
-            >
-              Quitar abono
-            </button>
-          </fieldset>
-        ))}
-        <button
-          className="quote-add"
-          type="button"
-          disabled={draft.payments.length >= 100}
-          onClick={() => change({ payments: [...draft.payments, newPayment()] })}
-        >
-          + Agregar abono
-        </button>
-
-        <label>
-          Notas para el cliente (opcional)
-          <textarea
-            value={draft.notes}
-            onChange={(event) => change({ notes: event.target.value })}
-            maxLength={500}
-            rows={3}
-          />
-        </label>
+          <button
+            className="quote-add"
+            type="button"
+            disabled={draft.payments.length >= 100}
+            onClick={() =>
+              change({ payments: [...draft.payments, newPayment()] })
+            }
+          >
+            + Agregar abono
+          </button>
+          {draft.payments.length === 0 && <p>Todavía no hay abonos.</p>}
+          {draft.payments
+            .map((payment, index) =>
+              !payment.open ? (
+                <button
+                  className="quote-line"
+                  key={payment.key}
+                  type="button"
+                  onClick={() => changePayment(payment.key, { open: true })}
+                >
+                  <span>
+                    <strong>{formatMoney(Number(payment.amount))}</strong>
+                    {formatQuoteDate(payment.date)}
+                    {payment.detail && ` · ${payment.detail}`}
+                  </span>
+                  <b>Cambiar</b>
+                </button>
+              ) : (
+                <fieldset className="quote-row" key={payment.key}>
+                  <legend>Abono {index + 1}</legend>
+                  <div className="quote-pair">
+                    <label>
+                      Fecha
+                      <input
+                        type="date"
+                        value={payment.date}
+                        onChange={(event) =>
+                          changePayment(payment.key, {
+                            date: event.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </label>
+                    <label>
+                      Valor ($)
+                      <input
+                        type="number"
+                        value={payment.amount}
+                        onChange={(event) =>
+                          changePayment(payment.key, {
+                            amount: event.target.value,
+                          })
+                        }
+                        min="0.01"
+                        max={99999}
+                        step="0.01"
+                        required
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    Detalle (opcional)
+                    <input
+                      value={payment.detail}
+                      onChange={(event) =>
+                        changePayment(payment.key, {
+                          detail: event.target.value,
+                        })
+                      }
+                      placeholder="Ejemplo: transferencia, descuento"
+                      maxLength={120}
+                    />
+                  </label>
+                  <div className="quote-row-actions">
+                    <button
+                      className="quote-describe"
+                      type="button"
+                      onClick={(event) => {
+                        if (isRowComplete(event.currentTarget)) {
+                          changePayment(payment.key, { open: false });
+                        }
+                      }}
+                    >
+                      Listo
+                    </button>
+                    <button
+                      className="quote-remove"
+                      type="button"
+                      onClick={() =>
+                        change({
+                          payments: draft.payments.filter(
+                            ({ key }) => key !== payment.key,
+                          ),
+                        })
+                      }
+                    >
+                      Quitar abono
+                    </button>
+                  </div>
+                </fieldset>
+              ),
+            )
+            // The newest one goes first, next to the button that adds it.
+            .reverse()}
+        </div>
 
         <dl className="quote-totals">
           <div>
@@ -598,7 +877,8 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
           className="account-switch"
           type="button"
           onClick={() => {
-            if (window.confirm("¿Salir sin guardar los cambios?")) openDraft(null);
+            if (window.confirm("¿Salir sin guardar los cambios?"))
+              openDraft(null);
           }}
         >
           Volver a las proformas

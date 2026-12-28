@@ -2125,3 +2125,32 @@ details.admin-shipping-form p { margin: 0; font-size: 13px; }
 .quote-tabs button { min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--purple-dark); font-weight: 750; cursor: pointer; }
 .quote-tabs button[aria-pressed="true"] { background: var(--purple-dark); color: white; }
 .quote-tabs b { margin-left: 4px; }
+.quote-section { display: grid; gap: 16px; min-width: 0; }
+.quote-section[hidden] { display: none; }
+.admin-account-form .quote-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; max-width: none; margin-bottom: 0; }
+.admin-promo-list .admin-account-actions .quote-pay { grid-column: 1 / -1; border-color: var(--purple-dark); background: var(--purple-dark); color: white; }
+.quote-payment { display: grid; flex-basis: 100%; grid-column: 1 / -1; gap: 14px; padding: 16px; border: 1.5px solid var(--purple); border-radius: 12px; background: #fcfaff; }
+.quote-payment label { display: grid; gap: 7px; font-size: 14px; font-weight: 750; }
+.quote-payment input { width: 100%; min-height: 46px; padding: 0 13px; border: 1px solid #cfc3db; border-radius: 10px; background: white; font-size: 16px; font-weight: 400; }
+.quote-payment .quote-totals { margin: 0; }
+.quote-payment p { margin: 0; color: #13643f; font-weight: 750; }
+.admin-account-form .quote-tabs button { padding: 0 4px; font-size: 14px; }
+.quote-item { display: grid; grid-template-columns: minmax(0, 1fr) 90px 120px; gap: 12px; align-items: end; }
+.quote-item label, .quote-item input { min-width: 0; }
+.quote-row-actions { display: flex; gap: 20px; }
+.quote-row-actions .quote-remove { margin-left: auto; }
+.quote-describe { padding: 4px 0; border: 0; background: none; color: var(--purple); cursor: pointer; font-size: 14px; font-weight: 750; }
+@media (max-width: 600px) {
+  .quote-item { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quote-item label:first-child { grid-column: 1 / -1; }
+}
+.quote-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fcfaff; color: var(--muted); font-size: 14px; text-align: left; cursor: pointer; }
+.quote-line span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.quote-line strong { color: var(--ink); font-size: 15px; }
+.quote-line b { flex: none; color: var(--purple); }
+.quote-payment .quote-totals div:last-child { font-size: 17px; }
+@media (max-width: 480px) {
+  .admin-account-form .quote-tabs { grid-template-columns: 0.8fr 1.25fr 1fr; }
+  .quote-pair input[type="date"] { padding-inline: 7px; }
+  .quote-pair input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 0; padding: 0; }
+}
