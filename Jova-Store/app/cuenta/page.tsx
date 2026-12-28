@@ -127,11 +127,17 @@ export default function AccountPage() {
   }, [resendCooldown]);
 
   const loadOrders = useCallback(async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user.id;
+    if (!userId) return;
+
     const { data, error } = await supabase
       .from("orders")
       .select(
         "id,order_sequence,total,shipping_cost,status,shipping_status,tracking_url,source,payment_method,created_at,receipt_path,order_items(product_name,image_url,quantity,unit_price,subtotal)"
       )
+      // Administrators can read every order; here they only see their own.
+      .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
     if (error) {
