@@ -2,6 +2,7 @@ import {
   formatMoney,
   formatQuoteNumber,
   getQuoteTotals,
+  getToday,
   type Quote,
 } from "./quotes";
 
@@ -52,6 +53,8 @@ function drawQuote(
   fontFamily: string,
 ) {
   const totals = getQuoteTotals(quote);
+  // The balance is the one of the day of the download, so the date is too.
+  const today = getToday();
 
   function setFont({ size = 18, weight = 400, italic = false }: TextStyle) {
     ctx.font = `${italic ? "italic " : ""}${weight} ${size}px ${fontFamily}`;
@@ -248,7 +251,7 @@ function drawQuote(
     [0, RADIUS, RADIUS, 0],
   );
   text(
-    formatLongDate(quote.quote_date, true),
+    formatLongDate(today, true),
     PAYMENTS_LEFT + 146,
     y + customerHeight / 2,
     { size: 19 },
@@ -340,7 +343,7 @@ function drawQuote(
     rowLine(PAYMENTS_LEFT, y, RIGHT);
   }
   for (const [paymentIndex, payment] of quote.payments.entries()) {
-    const sameYear = payment.date.slice(0, 4) === quote.quote_date.slice(0, 4);
+    const sameYear = payment.date.slice(0, 4) === today.slice(0, 4);
     const date = wrap(formatLongDate(payment.date, !sameYear), 156, {
       size: 17,
     });
