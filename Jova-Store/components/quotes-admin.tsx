@@ -151,6 +151,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   const [search, setSearch] = useState("");
   const [showPaid, setShowPaid] = useState(false);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [paysAll, setPaysAll] = useState(false);
   const [part, setPart] = useState<DraftPart>("client");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -447,13 +448,27 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
                 </div>
                 <div className="admin-account-actions">
                   {balance > 0 && payingId !== quote.id && (
-                    <button
-                      className="quote-pay"
-                      type="button"
-                      onClick={() => setPayingId(quote.id)}
-                    >
-                      Abonar o pagar
-                    </button>
+                    <div className="quote-pay">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaysAll(false);
+                          setPayingId(quote.id);
+                        }}
+                      >
+                        Abonar
+                      </button>
+                      <button
+                        className="quote-pay-all"
+                        type="button"
+                        onClick={() => {
+                          setPaysAll(true);
+                          setPayingId(quote.id);
+                        }}
+                      >
+                        ✓ Pagada
+                      </button>
+                    </div>
                   )}
                   <button type="button" onClick={() => void download(quote)}>
                     Descargar
@@ -471,6 +486,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
                 {payingId === quote.id && (
                   <QuotePaymentForm
                     quote={quote}
+                    paysAll={paysAll}
                     onSave={(payment) => addPayment(quote, payment)}
                     onClose={() => setPayingId(null)}
                   />

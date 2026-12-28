@@ -12,6 +12,8 @@ import {
 
 type QuotePaymentFormProps = {
   quote: Quote;
+  /** Goes straight to the confirmation, with everything that is owed. */
+  paysAll: boolean;
   onSave: (payment: QuotePayment) => Promise<void>;
   onClose: () => void;
 };
@@ -19,14 +21,15 @@ type QuotePaymentFormProps = {
 /** Asks for the payment and shows the new balance before saving it. */
 export function QuotePaymentForm({
   quote,
+  paysAll,
   onSave,
   onClose,
 }: QuotePaymentFormProps) {
   const { balance } = getQuoteTotals(quote);
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(paysAll ? balance.toFixed(2) : "");
   const [date, setDate] = useState(getToday);
   const [detail, setDetail] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState(paysAll);
   const [saving, setSaving] = useState(false);
 
   const payment = { date, detail: detail.trim(), amount: Number(amount) };
@@ -49,7 +52,11 @@ export function QuotePaymentForm({
   if (confirming) {
     return (
       <div className="quote-payment" role="group" aria-label="Confirmar abono">
-        <strong>¿Confirmas este abono?</strong>
+        <strong>
+          {nextBalance === 0
+            ? "¿Confirmas que ya pagó todo?"
+            : "¿Confirmas este abono?"}
+        </strong>
         <dl className="quote-totals">
           <div>
             <dt>Cliente</dt>
@@ -68,7 +75,7 @@ export function QuotePaymentForm({
             <dd>{formatMoney(nextBalance)}</dd>
           </div>
         </dl>
-        {nextBalance === 0 && <p>Con este abono queda pagada.</p>}
+        {nextBalance === 0 && <p>La proforma pasará a Pagadas.</p>}
         <button
           className="account-submit"
           type="button"
@@ -85,6 +92,14 @@ export function QuotePaymentForm({
           onClick={() => setConfirming(false)}
         >
           Corregir
+        </button>
+        <button
+          className="account-switch"
+          type="button"
+          disabled={saving}
+          onClick={onClose}
+        >
+          Cancelar
         </button>
       </div>
     );
