@@ -1979,3 +1979,9 @@ footer { min-height:115px; padding:30px max(28px,calc((100vw - 1144px)/2)); disp
 .cart-drawer > * { flex-shrink: 0; }
 .cart-items { flex: 1 0 auto; overflow: visible; }
 .cart-header { position: sticky; z-index: 1; top: 0; min-height: 84px; padding-block: 14px; background: var(--cream); }
+.discount-code-account { padding: 14px; border-radius: 12px; background: var(--lavender); }
+.discount-code-account p { color: var(--ink); font-weight: 500; line-height: 1.45; }
+.discount-code-account > div { flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.discount-code-account :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; color: var(--purple); font-size: 14px; font-weight: 750; text-decoration: underline; }
+.discount-code-account a:first-child { padding: 0 16px; border-radius: 10px; background: var(--purple); color: white; text-decoration: none; }
+.newsletter-form input[type="email"]:read-only { background: var(--cream); color: var(--muted); }

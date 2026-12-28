@@ -17,6 +17,7 @@ import { PasswordStrength } from "../../components/password-strength";
 import { checkPassword } from "../../utils/password-strength";
 import { notifyCartChange } from "../../utils/cart";
 import { getErrorMessage, getRetrySeconds } from "../../utils/error-message";
+import { readSubscribedEmail } from "../../utils/subscribed-email";
 import { useDiscountCode } from "../../utils/discount-code";
 import { applyPromotions, loadPromotions } from "../../utils/promotions";
 import { PaymentInstructions } from "../../components/payment-instructions";
@@ -63,7 +64,8 @@ const RESEND_CONFIRMATION_COOLDOWN_SECONDS = 60;
 
 export default function AccountPage() {
   const [supabase] = useState(() => createClient());
-  const [email, setEmail] = useState("");
+  const [subscribedEmail] = useState(readSubscribedEmail);
+  const [email, setEmail] = useState(subscribedEmail);
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -73,7 +75,11 @@ export default function AccountPage() {
   const [address, setAddress] = useState("");
   const [mode, setMode] = useState<
     "login" | "register" | "forgot" | "confirm"
-  >("login");
+  >(() => {
+    if (typeof window === "undefined") return "login";
+    const params = new URLSearchParams(window.location.search);
+    return params.get("crear") === "1" ? "register" : "login";
+  });
   const [accountSection, setAccountSection] = useState<AccountSection>(
     getAccountSectionFromUrl
   );
@@ -894,7 +900,15 @@ Dirección: ${address}`;
               mode === "login"
                 ? "Inicia sesión para ver tus pedidos."
                 : mode === "register"
-                  ? "Es gratis y toma menos de un minuto."
+                  ? subscribedEmail
+                    ? (
+                        <>
+                          ¡Ya casi! Enviamos tu código de 10% a{" "}
+                          <strong>{subscribedEmail}</strong>. Crea tu cuenta con ese
+                          mismo correo para poder usarlo.
+                        </>
+                      )
+                    : "Es gratis y toma menos de un minuto."
                   : "Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva."
             }
             message={message}

@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { getErrorMessage } from "../utils/error-message";
+import { saveSubscribedEmail } from "../utils/subscribed-email";
 
 // The database function discount_code_percent applies the same discount.
 const WELCOME_PERCENT = 10;
@@ -25,27 +26,42 @@ function wasPopupSeen() {
   }
 }
 
-function NewsletterForm({ supabase }: { supabase: SupabaseClient }) {
+type NewsletterProps = {
+  supabase: SupabaseClient;
+  /** Email of the signed-in customer, or empty for a visitor. */
+  userEmail: string;
+};
+
+function NewsletterForm({ supabase, userEmail }: NewsletterProps) {
   const [saving, setSaving] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   async function subscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get("email") ?? "");
+    const email = String(
+      new FormData(event.currentTarget).get("email") ?? ""
+    ).trim();
 
     setSaving(true);
     setErrorMessage("");
     const { error } = await supabase.rpc("subscribe_to_offers", {
-      p_email: email.trim(),
+      p_email: email,
     });
-    setSaving(false);
 
     if (error) {
+      setSaving(false);
       setErrorMessage(`No pudimos guardar tu correo. ${getErrorMessage(error)}`);
       return;
     }
     rememberPopup();
+    if (!userEmail) {
+      // The code only works in an account with this email.
+      saveSubscribedEmail(email);
+      window.location.assign("/cuenta?crear=1");
+      return;
+    }
+    setSaving(false);
     setSubscribed(true);
   }
 
@@ -69,6 +85,9 @@ function NewsletterForm({ supabase }: { supabase: SupabaseClient }) {
           aria-label="Tu correo"
           autoComplete="email"
           maxLength={254}
+          key={userEmail}
+          defaultValue={userEmail}
+          readOnly={Boolean(userEmail)}
           required
         />
         <button type="submit" disabled={saving}>
@@ -85,23 +104,23 @@ function NewsletterForm({ supabase }: { supabase: SupabaseClient }) {
   );
 }
 
-export function NewsletterSection({ supabase }: { supabase: SupabaseClient }) {
+export function NewsletterSection({ supabase, userEmail }: NewsletterProps) {
   return (
     <section className="newsletter-section" aria-labelledby="newsletter-title">
       <div>
         <h2 id="newsletter-title">Recibe avisos de ofertas y preventas</h2>
         <p>
-          Suscríbete y llévate {WELCOME_PERCENT}% de descuento en tu primera
-          compra. No se suma a otras ofertas.
+          Suscríbete, crea tu cuenta con ese correo y llévate {WELCOME_PERCENT}%
+          de descuento en tu primera compra. No se suma a otras ofertas.
         </p>
       </div>
-      <NewsletterForm supabase={supabase} />
+      <NewsletterForm supabase={supabase} userEmail={userEmail} />
     </section>
   );
 }
 
 /** Opens once per browser, shortly after the first visit. */
-export function NewsletterPopup({ supabase }: { supabase: SupabaseClient }) {
+export function NewsletterPopup({ supabase, userEmail }: NewsletterProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -156,10 +175,10 @@ export function NewsletterPopup({ supabase }: { supabase: SupabaseClient }) {
         <b>{WELCOME_PERCENT}%</b> de descuento en tu primera compra
       </h2>
       <p>
-        Suscríbete para recibir ofertas y preventas antes que nadie. No se suma a
-        otras ofertas.
+        Suscríbete y crea tu cuenta con ese correo para usar tu código. No se suma
+        a otras ofertas.
       </p>
-      <NewsletterForm supabase={supabase} />
+      <NewsletterForm supabase={supabase} userEmail={userEmail} />
       <button type="button" className="newsletter-later" onClick={close}>
         Seguir viendo la tienda
       </button>

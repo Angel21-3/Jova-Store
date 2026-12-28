@@ -16,8 +16,10 @@ function codeEmailHtml(code: string) {
     '<h1 style="margin:16px 0 4px;color:#4b2377;font-size:28px">10% de descuento en tu primera compra</h1>' +
     "<p>Gracias por suscribirte. Este es tu código:</p>" +
     `<p style="margin:18px 0;padding:16px;border-radius:12px;background:#e9dff4;font-size:26px;font-weight:bold;letter-spacing:2px">${code}</p>` +
-    "<p>Escríbelo en tu carrito antes de pagar. Sirve una sola vez y no se suma a otras ofertas.</p>" +
-    `<p><a href="${STORE_URL}/#catalogo" style="display:inline-block;padding:13px 22px;border-radius:9px;background:#4b2377;color:#ffffff;text-decoration:none;font-weight:bold">Ver los Funkos</a></p>` +
+    "<p>Para usarlo, crea tu cuenta en Jova Store <strong>con este mismo correo</strong> y escribe el código en tu carrito antes de pagar.</p>" +
+    `<p><a href="${STORE_URL}/cuenta?crear=1" style="display:inline-block;padding:13px 22px;border-radius:9px;background:#4b2377;color:#ffffff;text-decoration:none;font-weight:bold">Crear mi cuenta</a></p>` +
+    `<p>¿Ya tienes cuenta con este correo? <a href="${STORE_URL}/cuenta" style="color:#4b2377;font-weight:bold">Inicia sesión</a>.</p>` +
+    '<p style="color:#696271;font-size:14px">Sirve una sola vez, en tu primera compra, y no se suma a otras ofertas.</p>' +
     '<p style="color:#696271;font-size:13px">Recibes este correo porque alguien suscribió esta dirección en jovastoreec.com. Si no fuiste tú o quieres darte de baja, responde a este correo.</p></div>'
   );
 }

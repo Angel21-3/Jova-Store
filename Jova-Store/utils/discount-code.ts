@@ -23,8 +23,8 @@ function readCode() {
 
 /**
  * The one discount code of this cart, shared by the store and the checkout.
- * It is checked again when `userEmail` changes, because some codes are only
- * valid for a customer's first purchase.
+ * A code only works in the account of the email that received it, so a visitor's
+ * code is kept and checked when `userEmail` changes.
  */
 export function useDiscountCode(supabase: SupabaseClient, userEmail = "") {
   const [discount, setDiscount] = useState<{
@@ -33,6 +33,7 @@ export function useDiscountCode(supabase: SupabaseClient, userEmail = "") {
   } | null>(null);
   const [checking, setChecking] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [needsAccount, setNeedsAccount] = useState(false);
 
   const apply = useCallback(
     async (value: string) => {
@@ -41,6 +42,15 @@ export function useDiscountCode(supabase: SupabaseClient, userEmail = "") {
 
       setChecking(true);
       setErrorMessage("");
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        setChecking(false);
+        setDiscount(null);
+        setNeedsAccount(true);
+        saveCode(code);
+        return;
+      }
+      setNeedsAccount(false);
       const { data, error } = await supabase.rpc("check_discount_code", {
         p_code: code,
       });
@@ -66,6 +76,7 @@ export function useDiscountCode(supabase: SupabaseClient, userEmail = "") {
   const remove = useCallback(() => {
     saveCode(null);
     setDiscount(null);
+    setNeedsAccount(false);
     setErrorMessage("");
   }, []);
 
@@ -75,5 +86,5 @@ export function useDiscountCode(supabase: SupabaseClient, userEmail = "") {
     if (savedCode) void apply(savedCode);
   }, [apply, userEmail]);
 
-  return { discount, checking, errorMessage, apply, remove };
+  return { discount, checking, needsAccount, errorMessage, apply, remove };
 }

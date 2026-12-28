@@ -223,7 +223,6 @@ export default function Home() {
   const [slides, setSlides] = useState<CarouselSlide[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
-  const discountCode = useDiscountCode(supabase);
   const [categoryFilter, setCategoryFilter] = useState(ALL_CATEGORIES);
   const [sort, setSort] = useState<SortOption>("recent");
   const [loading, setLoading] = useState(true);
@@ -238,6 +237,7 @@ export default function Home() {
     email: string;
     name: string;
   } | null>(null);
+  const discountCode = useDiscountCode(supabase, accountUser?.email);
 
   useEffect(() => {
     async function loadProducts() {
@@ -1026,8 +1026,16 @@ export default function Home() {
         </div>
       </section>
 
-      <NewsletterSection supabase={supabase} />
-      {!loading && !cartOpen && <NewsletterPopup supabase={supabase} />}
+      <NewsletterSection
+        supabase={supabase}
+        userEmail={accountUser?.email ?? ""}
+      />
+      {!loading && !cartOpen && (
+        <NewsletterPopup
+          supabase={supabase}
+          userEmail={accountUser?.email ?? ""}
+        />
+      )}
 
       <footer>
         <div className="brand footer-brand">

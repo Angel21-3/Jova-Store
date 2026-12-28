@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 import type { useDiscountCode } from "../utils/discount-code";
 
@@ -7,6 +8,7 @@ import type { useDiscountCode } from "../utils/discount-code";
 export function DiscountCodeField({
   discount,
   checking,
+  needsAccount,
   errorMessage,
   apply,
   remove,
@@ -29,6 +31,30 @@ export function DiscountCodeField({
         >
           Quitar
         </button>
+      </div>
+    );
+  }
+
+  if (needsAccount) {
+    return (
+      <div className="discount-code discount-code-account">
+        <p role="status">
+          <b>Guardamos tu código.</b> Para usarlo, entra con la cuenta del correo
+          donde lo recibiste.
+        </p>
+        <div>
+          <Link href="/cuenta?crear=1">Crear mi cuenta</Link>
+          <Link href="/cuenta">Ya tengo cuenta</Link>
+          <button
+            type="button"
+            onClick={() => {
+              setValue("");
+              remove();
+            }}
+          >
+            Quitar
+          </button>
+        </div>
       </div>
     );
   }
