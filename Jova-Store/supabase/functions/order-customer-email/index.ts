@@ -5,17 +5,21 @@
 // per status.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
+  type EmailPhotos,
   escapeHtml,
   formatOrderNumber,
+  loadEmailPhotos,
+  LOGO_URL,
   money,
   ORDER_ITEM_COLUMNS,
   type OrderItem,
   orderItemsHtml,
+  photoSource,
+  STORE_URL,
   UUID_PATTERN,
 } from "../_shared/order-email.ts";
 import { sendSmtpEmail } from "../_shared/smtp.ts";
 
-const STORE_URL = "https://www.jovastoreec.com";
 const ORDERS_URL = `${STORE_URL}/cuenta?seccion=ordenes`;
 const WHATSAPP = "593990343496";
 
@@ -82,7 +86,8 @@ function customerEmailHtml(
   message: Message,
   orderNumber: string,
   order: Order,
-  items: OrderItem[]
+  items: OrderItem[],
+  photos: EmailPhotos
 ) {
   const name = order.first_name?.trim();
   const reason = order.rejection_reason
@@ -91,11 +96,11 @@ function customerEmailHtml(
 
   return (
     '<div style="font-family:Arial,sans-serif;color:#17131d;line-height:1.6;max-width:560px;margin:0 auto">' +
-    `<p style="text-align:center"><img src="${STORE_URL}/jova-logo.png" alt="Jova Store" width="96" height="96" style="border-radius:50%"></p>` +
+    `<p style="text-align:center"><img src="${photoSource(LOGO_URL, photos)}" alt="Jova Store" width="96" height="96" style="border-radius:50%"></p>` +
     `<h2 style="color:#4b2377">${message.subject(orderNumber)}</h2>` +
     `<p>Hola${name ? ` ${escapeHtml(name)}` : ""}. ${message.intro}</p>` +
     reason +
-    orderItemsHtml(items) +
+    orderItemsHtml(items, photos) +
     `<p>Envío: ${money(order.shipping_cost)}<br>` +
     `<strong style="font-size:18px">Total: ${money(order.total)}</strong></p>` +
     `<p style="padding:14px 16px;border-radius:10px;background:#e9dff4">${message.note}</p>` +
@@ -177,10 +182,16 @@ Deno.serve(async (request) => {
     if (products.error) throw new Error(products.error.message);
 
     const orderNumber = formatOrderNumber(order.order_sequence);
+    const items: OrderItem[] = products.data ?? [];
+    const photos = await loadEmailPhotos([
+      LOGO_URL,
+      ...items.map((item) => item.image_url),
+    ]);
     await sendSmtpEmail({
       recipient: account.data.user?.email ?? "",
       subject: message.subject(orderNumber),
-      html: customerEmailHtml(message, orderNumber, order, products.data ?? []),
+      html: customerEmailHtml(message, orderNumber, order, items, photos),
+      images: [...photos.values()],
     });
   } catch (error) {
     console.error(

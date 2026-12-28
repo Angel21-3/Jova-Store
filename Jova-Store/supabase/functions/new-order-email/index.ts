@@ -4,8 +4,10 @@
 // store's own inbox, and sends at most one email per recent order.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
+  type EmailPhotos,
   escapeHtml,
   formatOrderNumber,
+  loadEmailPhotos,
   money,
   ORDER_ITEM_COLUMNS,
   type OrderItem,
@@ -61,10 +63,11 @@ function newOrderEmailHtml(
   orderNumber: string,
   order: Order,
   items: OrderItem[],
-  hasPhoto: boolean
+  photos: EmailPhotos,
+  hasReceipt: boolean
 ) {
   const fromChat = order.source === "whatsapp" && !order.receipt_path;
-  const receipt = hasPhoto
+  const receipt = hasReceipt
     ? "<p><strong>Comprobante de pago:</strong></p>" +
       '<img src="cid:comprobante" alt="Foto del comprobante de pago" style="display:block;width:100%;max-width:420px;height:auto;border:1px solid #e5ddec;border-radius:9px">' +
       "<p>Revisa en tu banco que el dinero haya llegado antes de aprobar el pedido.</p>"
@@ -78,7 +81,7 @@ function newOrderEmailHtml(
     `<h2 style="color:#4b2377">Nuevo pedido ${orderNumber}${fromChat ? " por WhatsApp" : ""}</h2>` +
     `<p><strong>Cliente:</strong> ${escapeHtml(order.customer_name ?? "Sin nombre")}<br>` +
     `<strong>Teléfono:</strong> ${escapeHtml(order.customer_phone ?? "Sin teléfono")}</p>` +
-    orderItemsHtml(items) +
+    orderItemsHtml(items, photos) +
     `<p>Envío: ${money(order.shipping_cost)}<br>` +
     `<strong style="font-size:18px">Total: ${money(order.total)}</strong></p>` +
     receipt +
@@ -136,12 +139,21 @@ Deno.serve(async (request) => {
     if (itemsError) throw new Error(itemsError.message);
 
     const orderNumber = formatOrderNumber(order.order_sequence);
-    const image = await loadReceipt(supabase, order.receipt_path, orderNumber);
+    const [receipt, photos] = await Promise.all([
+      loadReceipt(supabase, order.receipt_path, orderNumber),
+      loadEmailPhotos((items ?? []).map((item) => item.image_url)),
+    ]);
     await sendSmtpEmail({
       recipient,
       subject: `Nuevo pedido ${orderNumber}: ${money(order.total)}`,
-      html: newOrderEmailHtml(orderNumber, order, items ?? [], Boolean(image)),
-      image,
+      html: newOrderEmailHtml(
+        orderNumber,
+        order,
+        items ?? [],
+        photos,
+        Boolean(receipt)
+      ),
+      images: [...photos.values(), ...(receipt ? [receipt] : [])],
     });
   } catch (error) {
     console.error(

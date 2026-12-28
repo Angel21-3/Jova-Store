@@ -82,15 +82,15 @@ export type InlineImage = {
   bytes: Uint8Array;
 };
 
-/** Headers and body of the email, with the photo as a second part. */
-function mimeContent(html: string, image?: InlineImage) {
+/** Headers and body of the email, followed by one part for each photo. */
+function mimeContent(html: string, images: InlineImage[]) {
   const htmlPart = [
     "Content-Type: text/html; charset=UTF-8",
     "Content-Transfer-Encoding: base64",
     "",
     wrapBase64(base64Utf8(html)),
   ];
-  if (!image) return htmlPart;
+  if (images.length === 0) return htmlPart;
 
   const boundary = `jova-${crypto.randomUUID()}`;
   return [
@@ -98,13 +98,15 @@ function mimeContent(html: string, image?: InlineImage) {
     "",
     `--${boundary}`,
     ...htmlPart,
-    `--${boundary}`,
-    `Content-Type: ${image.contentType}; name="${image.fileName}"`,
-    "Content-Transfer-Encoding: base64",
-    `Content-ID: <${image.contentId}>`,
-    `Content-Disposition: inline; filename="${image.fileName}"`,
-    "",
-    base64Lines(image.bytes),
+    ...images.flatMap((image) => [
+      `--${boundary}`,
+      `Content-Type: ${image.contentType}; name="${image.fileName}"`,
+      "Content-Transfer-Encoding: base64",
+      `Content-ID: <${image.contentId}>`,
+      `Content-Disposition: inline; filename="${image.fileName}"`,
+      "",
+      base64Lines(image.bytes),
+    ]),
     `--${boundary}--`,
   ];
 }
@@ -113,12 +115,12 @@ export async function sendSmtpEmail({
   recipient,
   subject,
   html,
-  image,
+  images = [],
 }: {
   recipient: string;
   subject: string;
   html: string;
-  image?: InlineImage;
+  images?: InlineImage[];
 }) {
   const smtpUser = Deno.env.get("WELCOME_SMTP_USER");
   const smtpPassword = Deno.env.get("WELCOME_SMTP_PASSWORD");
@@ -157,7 +159,7 @@ export async function sendSmtpEmail({
       `To: ${recipient}`,
       `Subject: =?UTF-8?B?${base64Utf8(subject)}?=`,
       "MIME-Version: 1.0",
-      ...mimeContent(html, image),
+      ...mimeContent(html, images),
       ".",
       "",
     ].join("\r\n");

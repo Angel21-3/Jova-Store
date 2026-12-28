@@ -47,7 +47,29 @@ export default defineConfig(async () => {
     const { nitro } = await import("nitro/vite");
     return {
       server,
-      plugins: [vinext(), nitro()],
+      plugins: [
+        vinext(),
+        nitro({
+          vercel: {
+            config: {
+              version: 3,
+              // Small JPG photos for the order emails (/_vercel/image).
+              images: {
+                sizes: [128],
+                domains: [],
+                remotePatterns: [
+                  {
+                    protocol: "https",
+                    hostname: "^urupggabwrlhiwfcoebr\\.supabase\\.co$",
+                    pathname: "^/storage/v1/object/public/product-images/.*$",
+                  },
+                ],
+                minimumCacheTTL: 2678400,
+              },
+            },
+          },
+        }),
+      ],
     };
   }
 
