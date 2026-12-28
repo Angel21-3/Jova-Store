@@ -19,6 +19,7 @@ type PromotionsAdminProps = {
     id: string;
     name: string;
     category: string;
+    extra_categories?: string[] | null;
     price: number | string;
   }[];
   categories: { id: string; name: string }[];

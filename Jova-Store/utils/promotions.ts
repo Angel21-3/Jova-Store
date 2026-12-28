@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { type Categorized, isInCategory } from "./categories";
 
 export type Promotion = {
   id: string;
@@ -15,9 +16,8 @@ export type Promotion = {
   image_url?: string | null;
 };
 
-type PricedProduct = {
+type PricedProduct = Categorized & {
   id: string;
-  category: string;
   price: number | string;
 };
 
@@ -38,9 +38,9 @@ export function isPromotionExpired(promotion: Promotion) {
 
 export function promotionIncludes(
   promotion: Pick<Promotion, "category" | "product_ids">,
-  product: Pick<PricedProduct, "id" | "category">
+  product: Pick<PricedProduct, "id" | keyof Categorized>
 ) {
-  if (promotion.category) return promotion.category === product.category;
+  if (promotion.category) return isInCategory(product, promotion.category);
   if (promotion.product_ids) return promotion.product_ids.includes(product.id);
   return true;
 }

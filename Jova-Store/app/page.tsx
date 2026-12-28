@@ -9,6 +9,7 @@ import {
   NewsletterPopup,
   NewsletterSection,
 } from "../components/newsletter";
+import { AnnouncementBar } from "../components/announcement-bar";
 import { ProductCard } from "../components/product-card";
 import { createClient } from "../utils/supabase/client";
 import {
@@ -19,6 +20,8 @@ import {
   FREE_SHIPPING_THRESHOLD,
   getServientregaShippingCost,
 } from "../utils/shipping";
+import { type Announcement, loadAnnouncements } from "../utils/announcements";
+import { getProductCategories, isInCategory } from "../utils/categories";
 import { useDiscountCode } from "../utils/discount-code";
 import { type Banner, loadBanners, OFFERS_FILTER } from "../utils/banners";
 import {
@@ -39,6 +42,7 @@ type Product = {
   id: string;
   name: string;
   category: string;
+  extra_categories?: string[] | null;
   price: number | string;
   status: string;
   image_url: string;
@@ -221,6 +225,9 @@ export default function Home() {
     Record<string, string>
   >({});
   const [slides, setSlides] = useState<CarouselSlide[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[] | null>(
+    null
+  );
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
   const [categoryFilter, setCategoryFilter] = useState(ALL_CATEGORIES);
@@ -238,6 +245,10 @@ export default function Home() {
     name: string;
   } | null>(null);
   const discountCode = useDiscountCode(supabase, accountUser?.email);
+
+  useEffect(() => {
+    void loadAnnouncements(supabase).then(setAnnouncements);
+  }, [supabase]);
 
   useEffect(() => {
     async function loadProducts() {
@@ -327,7 +338,7 @@ export default function Home() {
   }, [supabase]);
 
   const categoriesWithProducts = categories.filter((category) =>
-    products.some((product) => product.category === category)
+    products.some((product) => isInCategory(product, category))
   );
   const filterOptions = [
     "Todos",
@@ -511,7 +522,7 @@ export default function Home() {
 
     const matches = products.filter((product) => {
       const matchesSearch = normalizeText(
-        `${product.name} ${product.category}`
+        [product.name, ...getProductCategories(product)].join(" ")
       ).includes(query);
 
       const matchesFilter =
@@ -520,7 +531,7 @@ export default function Home() {
         getProductAvailability(product) === filter;
       const matchesCategory =
         categoryFilter === ALL_CATEGORIES ||
-        product.category === categoryFilter;
+        isInCategory(product, categoryFilter);
 
       return matchesSearch && matchesFilter && matchesCategory;
     });
@@ -541,37 +552,14 @@ export default function Home() {
 
   return (
     <main id="inicio">
-      <div className="shipping-promo">
-        <div className="shipping-promo-content">
-          <span className="shipping-promo-icon" aria-hidden="true">
-            <svg
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z" />
-              <circle cx="7.5" cy="18" r="1.5" />
-              <circle cx="17.5" cy="18" r="1.5" />
-            </svg>
-          </span>
-          <span className="shipping-promo-copy">
-            <strong>ENVÍO GRATIS EN PEDIDOS DESDE $99</strong>
-            <span>Servientrega $7 en pedidos menores</span>
-          </span>
-        </div>
-        <details className="shipping-promo-details">
-          <summary>VER DETALLES</summary>
-          <p>
-            En compras desde $99, el envío por Servientrega es gratis. En
-            pedidos menores, el envío cuesta $7.
-          </p>
-        </details>
-      </div>
+      <AnnouncementBar
+        announcements={announcements}
+        onSelectFilter={(value) => {
+          setSearch("");
+          openFilter(value);
+          scrollToCatalog();
+        }}
+      />
       <header className="topbar">
         <a
           className="brand"
@@ -791,7 +779,7 @@ export default function Home() {
                   : categoryPhotos[category] ||
                     products.find(
                       (product) =>
-                        product.category === category && product.image_url
+                        isInCategory(product, category) && product.image_url
                     )?.image_url;
               return (
                 <button

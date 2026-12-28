@@ -1,12 +1,14 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { AnnouncementsAdmin } from "../../components/announcements-admin";
 import { BannersAdmin } from "../../components/banners-admin";
 import { SubscribersAdmin } from "../../components/subscribers-admin";
 import { PromotionsAdmin } from "../../components/promotions-admin";
 import { PaymentAccountsAdmin } from "../../components/payment-accounts-admin";
 import { createClient } from "../../utils/supabase/client";
 import { removePhoto } from "../../utils/banners";
+import { getProductCategories, isInCategory } from "../../utils/categories";
 import { getErrorMessage, NO_PERMISSION } from "../../utils/error-message";
 import { getAuthRedirectUrl } from "../../utils/auth-redirect";
 import { formatOrderNumber } from "../../utils/order-number";
@@ -23,6 +25,7 @@ type Product = {
   name: string;
   price: number | string;
   category: string;
+  extra_categories?: string[] | null;
   status: string;
   image_url: string;
   image_urls?: string[] | null;
@@ -60,6 +63,11 @@ const ADMIN_SECTIONS = {
   descuentos: {
     label: "Descuentos",
     description: "Baja el precio de una categoría, de algunos productos o de toda la tienda.",
+  },
+  avisos: {
+    label: "Barra de avisos",
+    description:
+      "Lo que dice la barra de arriba de la tienda: envíos, ofertas y novedades.",
   },
   carrusel: {
     label: "Carrusel",
@@ -158,7 +166,10 @@ export default function AdminPage() {
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState("Otros");
+  // The first one is the main category.
+  const [productCategories, setProductCategories] = useState([
+    FALLBACK_CATEGORY,
+  ]);
   const [status, setStatus] = useState("En stock");
   const [stockQuantity, setStockQuantity] = useState("1");
   const [images, setImages] = useState<File[]>([]);
@@ -184,9 +195,9 @@ export default function AdminPage() {
   const productQuery = normalizeText(productSearch);
   const filteredProducts = products.filter(
     (product) =>
-      normalizeText(`${product.name} ${product.category}`).includes(
-        productQuery
-      ) &&
+      normalizeText(
+        [product.name, ...getProductCategories(product)].join(" ")
+      ).includes(productQuery) &&
       (productFilter === "all" ||
         (productFilter === "visible" && product.visible) ||
         (productFilter === "hidden" && !product.visible) ||
@@ -609,7 +620,10 @@ export default function AdminPage() {
       return;
     }
 
-    setCategory(cleanName);
+    // An unfinished new product takes the category that was just created.
+    if (!editingId && productCategories.join() === FALLBACK_CATEGORY) {
+      setProductCategories([cleanName]);
+    }
     setNewCategory("");
     setMessage("Categoría creada correctamente.");
     await loadData();
@@ -653,56 +667,30 @@ export default function AdminPage() {
   }
 
   async function deleteCategory(item: Category) {
-    const affectedIds = products
-      .filter((product) => product.category === item.name)
-      .map((product) => product.id);
+    const count = products.filter((product) =>
+      isInCategory(product, item.name)
+    ).length;
     const confirmed = window.confirm(
-      affectedIds.length > 0
-        ? `¿Eliminar ${item.name}? Sus ${affectedIds.length} productos pasarán a ${FALLBACK_CATEGORY}.`
+      count > 0
+        ? `¿Eliminar ${item.name}? Sus ${count} productos conservan sus otras categorías. Los que solo tienen esta pasan a ${FALLBACK_CATEGORY}.`
         : `¿Eliminar la categoría ${item.name}?`
     );
     if (!confirmed) return;
 
     setMessage("");
-    if (affectedIds.length > 0) {
-      const { error } = await supabase
-        .from("products")
-        .update({ category: FALLBACK_CATEGORY })
-        .in("id", affectedIds);
-
-      if (error) {
-        setMessage(`No se pudieron mover los productos. ${getErrorMessage(error)}`);
-        return;
-      }
-    }
-
-    // Row-level security hides a blocked delete, so check the returned rows.
-    const { data, error } = await supabase
-      .from("categories")
-      .delete()
-      .eq("id", item.id)
-      .select("id");
-
-    if (error || !data?.length) {
-      let restoreFailed = false;
-      if (affectedIds.length > 0) {
-        const { error: restoreError } = await supabase
-          .from("products")
-          .update({ category: item.name })
-          .in("id", affectedIds);
-        restoreFailed = restoreError !== null;
-      }
-      setMessage(
-        `No se pudo eliminar la categoría. ${getErrorMessage(error, NO_PERMISSION)}${
-          restoreFailed ? ` Sus productos quedaron en ${FALLBACK_CATEGORY}.` : ""
-        }`
-      );
-      await loadData();
+    const { error } = await supabase.rpc("delete_category", {
+      p_category_id: String(item.id),
+    });
+    if (error) {
+      setMessage(`No se pudo eliminar la categoría. ${getErrorMessage(error)}`);
       return;
     }
 
     if (item.image_url) await removePhoto(supabase, item.image_url);
-    if (category === item.name) setCategory(FALLBACK_CATEGORY);
+    setProductCategories((current) => {
+      const remaining = current.filter((name) => name !== item.name);
+      return remaining.length > 0 ? remaining : [FALLBACK_CATEGORY];
+    });
     setMessage(`Categoría ${item.name} eliminada.`);
     await loadData();
   }
@@ -779,6 +767,12 @@ export default function AdminPage() {
       return;
     }
 
+    if (productCategories.length === 0) {
+      setMessage("Marca al menos una categoría.");
+      return;
+    }
+    const [category, ...extraCategories] = productCategories;
+
     setSaving(true);
     setMessage(
       editingId ? "Guardando cambios..." : "Publicando producto..."
@@ -805,6 +799,7 @@ export default function AdminPage() {
             name,
             price: Number(price),
             category,
+            extra_categories: extraCategories,
             status,
             image_url: finalImageUrls[0],
             image_urls: finalImageUrls,
@@ -824,6 +819,7 @@ export default function AdminPage() {
             name,
             price: Number(price),
             category,
+            extra_categories: extraCategories,
             status,
             image_url: finalImageUrls[0],
             image_urls: finalImageUrls,
@@ -864,7 +860,7 @@ export default function AdminPage() {
     setEditingId(product.id);
     setName(product.name);
     setPrice(String(product.price));
-    setCategory(product.category);
+    setProductCategories(getProductCategories(product));
     setStatus(product.status);
     setStockQuantity(String(getProductStock(product)));
     setCurrentImages(getProductImages(product));
@@ -876,7 +872,7 @@ export default function AdminPage() {
     setEditingId(null);
     setName("");
     setPrice("");
-    setCategory("Otros");
+    setProductCategories([FALLBACK_CATEGORY]);
     setStatus("En stock");
     setStockQuantity("1");
     setCurrentImages([]);
@@ -1187,21 +1183,38 @@ export default function AdminPage() {
               />
             </label>
 
-            <label style={styles.field}>
-              Categoría
-              <select
-                style={styles.input}
-                value={category}
-                onChange={(event) => setCategory(event.target.value)}
-                required
-              >
-                {categories.map((item) => (
-                  <option key={item.id} value={item.name}>
-                    {item.name}
-                  </option>
+            <fieldset className="admin-category-picker">
+              <legend>Categorías</legend>
+              <p>
+                Marca todas las que quieras. La primera que marques es la
+                principal: sale en la tarjeta del producto.
+              </p>
+              <div>
+                {/* Includes categories that are only saved in the product. */}
+                {[
+                  ...new Set([
+                    ...categories.map((item) => item.name),
+                    ...productCategories,
+                  ]),
+                ].map((name) => (
+                  <label key={name}>
+                    <input
+                      type="checkbox"
+                      checked={productCategories.includes(name)}
+                      onChange={(event) =>
+                        setProductCategories((current) =>
+                          event.target.checked
+                            ? [...current, name]
+                            : current.filter((item) => item !== name)
+                        )
+                      }
+                    />
+                    {name}
+                    {productCategories[0] === name && <small>Principal</small>}
+                  </label>
                 ))}
-              </select>
-            </label>
+              </div>
+            </fieldset>
 
             <label style={styles.field}>
               Disponibilidad
@@ -1287,8 +1300,8 @@ export default function AdminPage() {
 
             <ul className="admin-category-list">
               {categories.map((item) => {
-                const categoryProducts = products.filter(
-                  (product) => product.category === item.name
+                const categoryProducts = products.filter((product) =>
+                  isInCategory(product, item.name)
                 );
                 const count = categoryProducts.length;
                 const photo =
@@ -1356,6 +1369,14 @@ export default function AdminPage() {
               products={products}
               categories={categories}
               uploadImage={(file) => uploadImage(file, 1920)}
+            />
+          )}
+
+          {section === "avisos" && (
+            <AnnouncementsAdmin
+              supabase={supabase}
+              products={products}
+              categories={categories}
             />
           )}
 
@@ -1444,7 +1465,7 @@ export default function AdminPage() {
 
                 <div style={styles.productInformation}>
                   <small style={styles.productCategory}>
-                    {product.category}
+                    {getProductCategories(product).join(" · ")}
                   </small>
 
                   <h3 style={styles.productName}>

@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getCartCount, subscribeToCart } from "../utils/cart";
+import { getProductCategories } from "../utils/categories";
 import { applyPromotions, loadPromotions } from "../utils/promotions";
 import { HeaderSearch } from "./header-search";
 
@@ -10,6 +11,7 @@ type SearchProduct = {
   id: string;
   name: string;
   category: string;
+  extra_categories?: string[] | null;
   price: number | string;
   image_url: string;
 };
@@ -20,7 +22,7 @@ export function SiteHeader({ supabase }: { supabase: SupabaseClient }) {
   const [products, setProducts] = useState<SearchProduct[]>([]);
   const cartCount = useSyncExternalStore(subscribeToCart, getCartCount, () => 0);
   const categories = useMemo(
-    () => [...new Set(products.map((product) => product.category))],
+    () => [...new Set(products.flatMap(getProductCategories))],
     [products]
   );
 
@@ -31,7 +33,7 @@ export function SiteHeader({ supabase }: { supabase: SupabaseClient }) {
       const [{ data, error }, promotions] = await Promise.all([
         supabase
           .from("products")
-          .select("id,name,category,price,image_url")
+          .select("id,name,category,extra_categories,price,image_url")
           .eq("visible", true)
           .order("created_at", { ascending: false }),
         loadPromotions(supabase),

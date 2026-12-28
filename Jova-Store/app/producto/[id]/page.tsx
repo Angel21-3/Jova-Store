@@ -16,6 +16,7 @@ import {
   type Discount,
   loadPromotions,
 } from "../../../utils/promotions";
+import { getProductCategories } from "../../../utils/categories";
 import { getProductImages } from "../../../utils/product-images";
 
 type Product = {
@@ -23,6 +24,7 @@ type Product = {
   name: string;
   price: number | string;
   category: string;
+  extra_categories?: string[] | null;
   status: string;
   image_url: string;
   image_urls?: string[] | null;
@@ -80,28 +82,42 @@ export default function ProductPage() {
   useEffect(() => {
     if (!product) return;
 
-    const { id, category, name } = product;
+    const { id, name } = product;
+    const productCategories = getProductCategories(product);
     let active = true;
     document.title = `${name} | Jova Store`;
 
     async function loadRelatedProducts() {
-      const [{ data, error }, promotions] = await Promise.all([
+      const relatedQuery = () =>
         supabase
           .from("products")
           .select("*")
           .eq("visible", true)
-          .eq("category", category)
           .neq("id", id)
           .order("created_at", { ascending: false })
-          .limit(4),
+          .limit(4);
+      // Quoted, because a category name can contain commas.
+      const categoryArray = `{${productCategories
+        .map((category) => JSON.stringify(category))
+        .join(",")}}`;
+      const [byMain, byExtra, promotions] = await Promise.all([
+        relatedQuery().in("category", productCategories),
+        relatedQuery().overlaps("extra_categories", categoryArray),
         loadPromotions(supabase),
       ]);
 
+      const error = byMain.error ?? byExtra.error;
       if (error) {
         console.error("No se pudieron cargar productos relacionados.", error);
       } else if (active) {
+        const related = new Map(
+          [...(byMain.data ?? []), ...(byExtra.data ?? [])].map((item) => [
+            item.id,
+            item as Product,
+          ])
+        );
         setRelatedProducts(
-          applyPromotions((data ?? []) as Product[], promotions)
+          applyPromotions([...related.values()].slice(0, 4), promotions)
         );
       }
     }
@@ -265,7 +281,7 @@ export default function ProductPage() {
         <div className="detail-information">
           <p className="detail-kicker">PRODUCTO ORIGINAL</p>
           <p className="detail-category">
-            {product.category}
+            {getProductCategories(product).join(" · ")}
           </p>
 
           <h1>{product.name}</h1>

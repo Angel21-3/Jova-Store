@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getProductCategories } from "../utils/categories";
 import { normalizeText } from "../utils/text";
 
 const MAX_PRODUCTS = 5;
@@ -10,6 +11,7 @@ type SearchProduct = {
   id: string;
   name: string;
   category: string;
+  extra_categories?: string[] | null;
   price: number | string;
   image_url: string;
 };
@@ -44,7 +46,9 @@ export function HeaderSearch({
     const byCategory = products.filter(
       (product) =>
         !byName.includes(product) &&
-        normalizeText(`${product.name} ${product.category}`).includes(query)
+        normalizeText(
+          [product.name, ...getProductCategories(product)].join(" ")
+        ).includes(query)
     );
 
     return {

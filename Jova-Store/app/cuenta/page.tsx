@@ -273,7 +273,10 @@ export default function AccountPage() {
 
     async function updateCartPrices() {
       const [{ data, error }, promotions] = await Promise.all([
-        supabase.from("products").select("id,category,price").eq("visible", true),
+        supabase
+          .from("products")
+          .select("id,category,extra_categories,price")
+          .eq("visible", true),
         loadPromotions(supabase),
       ]);
       if (cancelled) return;
