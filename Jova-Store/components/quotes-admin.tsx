@@ -10,6 +10,7 @@ import {
   formatQuoteNumber,
   getQuoteTotals,
   getToday,
+  matchesQuote,
   type Quote,
   QUOTE_COLUMNS,
 } from "../utils/quotes";
@@ -30,6 +31,7 @@ type DraftItem = {
 type DraftPayment = { key: string; date: string; detail: string; amount: string };
 type Draft = {
   id: string | null;
+  number: number | null;
   customerName: string;
   customerPhone: string;
   date: string;
@@ -56,6 +58,7 @@ const newPayment = (): DraftPayment => ({
 
 const newDraft = (): Draft => ({
   id: null,
+  number: null,
   customerName: "",
   customerPhone: "",
   date: getToday(),
@@ -68,6 +71,7 @@ const newDraft = (): Draft => ({
 function toDraft(quote: Quote): Draft {
   return {
     id: quote.id,
+    number: quote.quote_number,
     customerName: quote.customer_name,
     customerPhone: quote.customer_phone ?? "",
     date: quote.quote_date,
@@ -114,6 +118,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -247,6 +252,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   );
 
   if (!draft) {
+    const visibleQuotes = quotes.filter((quote) => matchesQuote(quote, search));
     return (
       <div className="admin-accounts">
         {notice}
@@ -260,15 +266,31 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
         {!loading && quotes.length === 0 && (
           <p>Todavía no hay proformas. Crea la primera con el botón de arriba.</p>
         )}
+        {quotes.length > 0 && (
+          <label className="quote-search">
+            Buscar proforma
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Nombre del cliente o número"
+            />
+          </label>
+        )}
+        {quotes.length > 0 && visibleQuotes.length === 0 && (
+          <p role="status">No hay proformas con ese nombre o número.</p>
+        )}
         <ul className="admin-promo-list">
-          {quotes.map((quote) => {
+          {visibleQuotes.map((quote) => {
             const { total, balance } = getQuoteTotals(quote);
             return (
               <li key={quote.id}>
                 <div className="admin-promo-info">
+                  <b className="quote-number">
+                    {formatQuoteNumber(quote.quote_number)}
+                  </b>
                   <strong>{quote.customer_name}</strong>
                   <span>
-                    {formatQuoteNumber(quote.quote_number)} ·{" "}
                     {formatQuoteDate(quote.quote_date)} · Total{" "}
                     {formatMoney(total)}
                   </span>
@@ -301,7 +323,11 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
     <div className="admin-accounts">
       {notice}
       <form className="account-form admin-account-form" onSubmit={saveQuote}>
-        <h2>{draft.id ? "Editar proforma" : "Nueva proforma"}</h2>
+        <h2>
+          {draft.number
+            ? `Editar proforma ${formatQuoteNumber(draft.number)}`
+            : "Nueva proforma"}
+        </h2>
         <label>
           Cliente
           <input

@@ -1,3 +1,5 @@
+import { normalizeText } from "./text";
+
 export type QuoteItem = {
   name: string;
   description: string;
@@ -66,4 +68,17 @@ export function getToday() {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** Finds by any part of the customer's name, or by number: 3, 0003 or PF0003. */
+export function matchesQuote(
+  quote: { customer_name: string; quote_number: number },
+  search: string
+) {
+  const query = normalizeText(search);
+  const number = /^(?:pf\s*)?0*(\d+)$/.exec(query);
+  if (number) return quote.quote_number === Number(number[1]);
+
+  const name = normalizeText(quote.customer_name);
+  return query.split(/\s+/).every((word) => name.includes(word));
 }

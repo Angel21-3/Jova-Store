@@ -2118,3 +2118,6 @@ details.admin-shipping-form p { margin: 0; font-size: 13px; }
 .quote-totals dd { margin: 0; font-weight: 800; }
 .quote-totals div:last-child { padding-top: 8px; border-top: 1px solid #c9b6dd; color: var(--purple-dark); font-size: 19px; font-weight: 850; }
 @media (max-width: 480px) { .quote-pair input { padding-inline: 10px; } }
+.quote-number { justify-self: start; padding: 3px 9px; border-radius: 7px; background: var(--lavender); color: var(--purple-dark); font-size: 13px; }
+.quote-search { display: grid; gap: 7px; margin-bottom: 18px; font-size: 14px; font-weight: 750; }
+.quote-search input { width: 100%; min-height: 48px; padding: 0 15px; border: 1.5px solid #d3c7de; border-radius: 12px; background: white; font-size: 16px; font-weight: 400; }
