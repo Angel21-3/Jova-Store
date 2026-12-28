@@ -110,7 +110,7 @@ export function SubscribersAdmin({ supabase }: { supabase: SupabaseClient }) {
                     {new Date(subscriber.created_at).toLocaleDateString("es-EC")}
                     {" · "}
                     {subscriber.code}
-                    {!subscriber.code_sent_at && " (correo sin enviar)"}
+                    {!subscriber.code_sent_at && " (código aún no enviado: falta que confirme su cuenta)"}
                   </span>
                 </div>
                 <button

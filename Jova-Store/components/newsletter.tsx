@@ -175,8 +175,8 @@ export function NewsletterPopup({ supabase, userEmail }: NewsletterProps) {
         <b>{WELCOME_PERCENT}%</b> de descuento en tu primera compra
       </h2>
       <p>
-        Suscríbete y crea tu cuenta con ese correo para usar tu código. No se suma
-        a otras ofertas.
+        Suscríbete y crea tu cuenta con ese correo. Al confirmarla te enviamos tu
+        código. No se suma a otras ofertas.
       </p>
       <NewsletterForm supabase={supabase} userEmail={userEmail} />
       <button type="button" className="newsletter-later" onClick={close}>

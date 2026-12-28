@@ -853,6 +853,10 @@ Dirección: ${address}`;
             <ol className="account-steps">
               <li>Abre el correo de Jova Store. Si no lo ves, mira en spam.</li>
               <li>Toca el enlace para confirmar tu cuenta.</li>
+              {pendingConfirmationEmail.toLowerCase() ===
+                subscribedEmail.toLowerCase() && (
+                <li>Al confirmarla, te llega tu código de 10% en otro correo.</li>
+              )}
               <li>Vuelve aquí e inicia sesión.</li>
             </ol>
             <button
@@ -904,9 +908,9 @@ Dirección: ${address}`;
                   ? subscribedEmail
                     ? (
                         <>
-                          ¡Ya casi! Enviamos tu código de 10% a{" "}
-                          <strong>{subscribedEmail}</strong>. Crea tu cuenta con ese
-                          mismo correo para poder usarlo.
+                          ¡Ya casi! Crea tu cuenta con{" "}
+                          <strong>{subscribedEmail}</strong> y confírmala. Después te
+                          enviamos tu código de 10%.
                         </>
                       )
                     : "Es gratis y toma menos de un minuto."
