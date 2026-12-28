@@ -23,13 +23,14 @@ export type Order = {
   created_at: string;
   receipt_path: string | null;
   receipt_url?: string;
+  rejection_reason: string | null;
   order_items: OrderItem[];
 };
 
 const STATUS_LABELS: Record<string, string> = {
   pendiente: "Revisando tu pago",
   aprobado: "Pago aprobado",
-  rechazado: "Pago rechazado",
+  rechazado: "Pedido rechazado",
 };
 const SHIPPING_STEPS = [
   { status: "pedido_recibido", label: "Recibido" },
@@ -117,7 +118,9 @@ function CustomerOrder({ order, whatsapp }: { order: Order; whatsapp: string }) 
       ) : (
         <p className="customer-order-note">
           {order.status === "rechazado"
-            ? "No pudimos aprobar el pago de este pedido. Escríbenos y lo revisamos contigo."
+            ? order.rejection_reason
+              ? `No pudimos aprobar este pedido. Motivo: ${order.rejection_reason}`
+              : "No pudimos aprobar el pago de este pedido. Escríbenos y lo revisamos contigo."
             : waitingForChat
               ? "Envíanos por WhatsApp tus datos de envío y la foto del comprobante. Cuando confirmemos tu pedido, aquí verás el avance del envío."
               : "Estamos comprobando tu transferencia. Cuando la aprobemos, aquí verás el avance del envío."}

@@ -25,6 +25,7 @@ type Order = {
   shipping_cost: number | null;
   first_name: string | null;
   user_id: string | null;
+  rejection_reason: string | null;
 };
 
 type Message = {
@@ -84,12 +85,16 @@ function customerEmailHtml(
   items: OrderItem[]
 ) {
   const name = order.first_name?.trim();
+  const reason = order.rejection_reason
+    ? `<p style="padding:14px 16px;border-left:4px solid #8b2020;background:#fbeaea"><strong>Motivo:</strong> ${escapeHtml(order.rejection_reason).replaceAll("\n", "<br>")}</p>`
+    : "";
 
   return (
     '<div style="font-family:Arial,sans-serif;color:#17131d;line-height:1.6;max-width:560px;margin:0 auto">' +
     `<p style="text-align:center"><img src="${STORE_URL}/jova-logo.png" alt="Jova Store" width="96" height="96" style="border-radius:50%"></p>` +
     `<h2 style="color:#4b2377">${message.subject(orderNumber)}</h2>` +
     `<p>Hola${name ? ` ${escapeHtml(name)}` : ""}. ${message.intro}</p>` +
+    reason +
     orderItemsHtml(items) +
     `<p>Envío: ${money(order.shipping_cost)}<br>` +
     `<strong style="font-size:18px">Total: ${money(order.total)}</strong></p>` +
@@ -151,7 +156,7 @@ Deno.serve(async (request) => {
     .or(
       `customer_notified_status.is.null,customer_notified_status.neq.${status}`
     )
-    .select("order_sequence,total,shipping_cost,first_name,user_id")
+    .select("order_sequence,total,shipping_cost,first_name,user_id,rejection_reason")
     .maybeSingle();
   if (orderError) {
     console.error("No se pudo leer el pedido:", orderError.message);

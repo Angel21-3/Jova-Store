@@ -134,7 +134,7 @@ export default function AccountPage() {
     const { data, error } = await supabase
       .from("orders")
       .select(
-        "id,order_sequence,total,shipping_cost,status,shipping_status,tracking_url,source,payment_method,created_at,receipt_path,order_items(product_name,image_url,quantity,unit_price,subtotal)"
+        "id,order_sequence,total,shipping_cost,status,shipping_status,tracking_url,source,payment_method,created_at,receipt_path,rejection_reason,order_items(product_name,image_url,quantity,unit_price,subtotal)"
       )
       // Administrators can read every order; here they only see their own.
       .eq("user_id", userId)

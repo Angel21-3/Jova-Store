@@ -2094,3 +2094,10 @@ details.admin-shipping-form { display: block; margin-top: 18px; }
 details.admin-shipping-form summary { cursor: pointer; font-size: 15px; font-weight: 800; }
 details.admin-shipping-form form { display: grid; gap: 14px; margin-top: 14px; }
 details.admin-shipping-form p { margin: 0; font-size: 13px; }
+.admin-reject-form { display: grid; gap: 10px; width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+.admin-reject-form label { display: grid; gap: 7px; font-size: 13px; font-weight: 750; }
+.admin-reject-form textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; font-size: 14px; font-weight: 400; resize: vertical; }
+.admin-reject-form small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.admin-reject-form > div { display: flex; flex-wrap: wrap; gap: 9px; }
+.admin-reject-form button[type="button"] { padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: white; cursor: pointer; font-weight: 750; }
+.admin-reject-reason { margin: 12px 0 0; padding: 11px 13px; border-radius: 9px; background: #fbeaea; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }

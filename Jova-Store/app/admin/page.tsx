@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AnnouncementsAdmin } from "../../components/announcements-admin";
+import { RejectOrder } from "../../components/reject-order";
 import {
   hasDeliveryDetails,
   OrderCustomerForm,
@@ -130,6 +131,7 @@ type Order = {
   address: string | null;
   created_at: string;
   receipt_path: string | null;
+  rejection_reason: string | null;
   receipt_url?: string;
   order_items: {
     product_name: string;
@@ -231,7 +233,7 @@ export default function AdminPage() {
     const { data, error } = await supabase
       .from("orders")
       .select(
-        "id,order_sequence,total,shipping_cost,status,shipping_status,tracking_number,tracking_url,shipping_updated_at,source,payment_method,first_name,last_name,cedula,phone,city,address,created_at,receipt_path,order_items(product_name,quantity,subtotal)"
+        "id,order_sequence,total,shipping_cost,status,shipping_status,tracking_number,tracking_url,shipping_updated_at,source,payment_method,first_name,last_name,cedula,phone,city,address,created_at,receipt_path,rejection_reason,order_items(product_name,quantity,subtotal)"
       )
       .order("created_at", { ascending: false });
 
@@ -415,7 +417,9 @@ export default function AdminPage() {
     setSaving(false);
   }
 
-  async function reviewOrder(orderId: string, decision: "aprobado" | "rechazado") {
+  /** Approves the order, or rejects it when there is a reason. */
+  async function reviewOrder(orderId: string, rejectionReason?: string) {
+    const decision = rejectionReason ? "rechazado" : "aprobado";
     setReviewingOrderId(orderId);
     setOrderReviewMessage(null);
     setMessage("");
@@ -432,10 +436,15 @@ export default function AdminPage() {
         );
       }
 
-      const { error } = await supabase.rpc("review_order", {
-        p_order_id: orderId,
-        p_decision: decision,
-      });
+      const { error } = rejectionReason
+        ? await supabase.rpc("reject_order", {
+            p_order_id: orderId,
+            p_reason: rejectionReason,
+          })
+        : await supabase.rpc("review_order", {
+            p_order_id: orderId,
+            p_decision: decision,
+          });
 
       if (error) {
         setOrderReviewMessage({
@@ -1711,7 +1720,7 @@ export default function AdminPage() {
                                       : "Este pedido todavía no tiene los datos de envío. ¿Ya verificaste la transferencia y quieres aprobarlo así?"
                                   )
                                 ) {
-                                  void reviewOrder(order.id, "aprobado");
+                                  void reviewOrder(order.id);
                                 }
                               }}
                             >
@@ -1719,26 +1728,22 @@ export default function AdminPage() {
                                 ? "Guardando..."
                                 : "Confirmar pago y aprobar"}
                             </button>
-                            <button
-                              className="admin-reject-button"
+                            <RejectOrder
                               disabled={reviewingOrderId !== null || saving}
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    "¿Rechazar este pedido? Las unidades reservadas volverán al inventario y el cliente recibirá un correo."
-                                  )
-                                ) {
-                                  void reviewOrder(order.id, "rechazado");
-                                }
-                              }}
-                            >
-                              {reviewingOrderId === order.id
-                                ? "Guardando..."
-                                : "Rechazar pedido"}
-                            </button>
+                              saving={reviewingOrderId === order.id}
+                              onReject={(reason) =>
+                                void reviewOrder(order.id, reason)
+                              }
+                            />
                           </>
                         )}
                       </div>
+                      {order.rejection_reason && (
+                        <p className="admin-reject-reason">
+                          <strong>Motivo del rechazo:</strong>{" "}
+                          {order.rejection_reason}
+                        </p>
+                      )}
                       {orderReviewMessage?.orderId === order.id && (
                         <p style={styles.message} role="status">
                           {orderReviewMessage.text}
