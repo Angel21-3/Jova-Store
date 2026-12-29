@@ -292,7 +292,10 @@ function drawQuote(
       : [];
     const height = Math.max(
       ROW,
-      name.length * 23 + description.length * 20 + 23,
+      name.length * 23 +
+        description.length * 20 +
+        (item.delivered ? 22 : 0) +
+        23,
     );
     if (index % 2) box(LEFT, y, ORDERS_RIGHT - LEFT, height, STRIPE);
     let lineY = y + 23;
@@ -303,6 +306,13 @@ function drawQuote(
     for (const line of description) {
       text(line, LEFT + 14, lineY - 1, { size: 15, color: MUTED });
       lineY += 20;
+    }
+    if (item.delivered) {
+      text("✓ Entregado", LEFT + 14, lineY, {
+        size: 15,
+        weight: 750,
+        color: GREEN,
+      });
     }
     text(String(item.quantity), quantityX, y + 23, { align: "center" });
     text(formatMoney(item.price), priceX, y + 23, { align: "right" });

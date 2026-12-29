@@ -34,6 +34,9 @@ type DraftItem = {
   showDescription: boolean;
   quantity: string;
   price: string;
+  // Only a product that was already saved can be marked as delivered.
+  saved: boolean;
+  delivered: boolean;
 };
 type DraftPart = "client" | "items" | "payments";
 type DraftPayment = {
@@ -63,6 +66,8 @@ const newItem = (): DraftItem => ({
   showDescription: false,
   quantity: "1",
   price: "",
+  saved: false,
+  delivered: false,
 });
 
 const newPayment = (): DraftPayment => ({
@@ -100,6 +105,8 @@ function toDraft(quote: Quote): Draft {
       showDescription: Boolean(item.description),
       quantity: String(item.quantity),
       price: String(item.price),
+      saved: true,
+      delivered: Boolean(item.delivered),
     })),
     payments: quote.payments.map((payment) => ({
       key: crypto.randomUUID(),
@@ -123,6 +130,7 @@ function toValues(draft: Draft) {
       description: item.description.trim(),
       quantity: Number(item.quantity),
       price: Number(item.price),
+      ...(item.delivered ? { delivered: true } : {}),
     })),
     payments: draft.payments.map((payment) => ({
       date: payment.date,
@@ -616,18 +624,33 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
           </datalist>
           {draft.items.map((item, index) =>
             !item.open ? (
-              <button
-                className="quote-line"
-                key={item.key}
-                type="button"
-                onClick={() => changeItem(item.key, { open: true })}
-              >
-                <span>
-                  <strong>{item.name}</strong>
-                  {item.quantity} × {formatMoney(Number(item.price))}
-                </span>
-                <b>Cambiar</b>
-              </button>
+              <div className="quote-item-line" key={item.key}>
+                <button
+                  className="quote-line"
+                  type="button"
+                  onClick={() => changeItem(item.key, { open: true })}
+                >
+                  <span>
+                    <strong>{item.name}</strong>
+                    {item.quantity} × {formatMoney(Number(item.price))}
+                  </span>
+                  <b>Cambiar</b>
+                </button>
+                {item.saved && (
+                  <button
+                    className="quote-delivered"
+                    type="button"
+                    aria-pressed={item.delivered}
+                    aria-label={`Entregado: ${item.name}`}
+                    onClick={() =>
+                      changeItem(item.key, { delivered: !item.delivered })
+                    }
+                  >
+                    <i aria-hidden="true">{item.delivered && "✓"}</i>
+                    Entregado
+                  </button>
+                )}
+              </div>
             ) : (
               <fieldset className="quote-row" key={item.key}>
                 <legend>Producto {index + 1}</legend>

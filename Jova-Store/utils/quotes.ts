@@ -5,6 +5,8 @@ export type QuoteItem = {
   description: string;
   quantity: number;
   price: number;
+  /** Missing in the products that have not been delivered. */
+  delivered?: boolean;
 };
 
 export type QuotePayment = { date: string; detail: string; amount: number };
