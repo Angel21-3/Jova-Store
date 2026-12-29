@@ -255,6 +255,10 @@ export function RequestSalesAdmin({
     const quote = quotes.find((option) => option.id === id);
     change({
       quote: id,
+      // What goes to a quote is delivered as the customer pays it.
+      ...(id && !draft?.id && draft?.status === "entregado"
+        ? { status: "pedido" as const }
+        : {}),
       ...(quote && !draft?.customer.trim()
         ? { customer: quote.customer_name }
         : {}),
@@ -342,6 +346,8 @@ export function RequestSalesAdmin({
       `${sale.product} pasó a ${SALE_STATUSES[next]}.${changesStock ? " El stock de la tienda se actualizó." : ""}`,
     );
     if (changesStock) await onStockChange();
+    // The mark of its quote also changes.
+    if (sale.quote_id) await loadQuotes();
   }
 
   /** Without a quote, a new one is created. */
@@ -502,8 +508,9 @@ export function RequestSalesAdmin({
           />
           {draft.quoteNumber !== null ? (
             <p className="admin-promo-example">
-              Ya está en la proforma {formatQuoteNumber(draft.quoteNumber)}. Lo
-              que cambies aquí no cambia la proforma.
+              Ya está en la proforma {formatQuoteNumber(draft.quoteNumber)}. Si
+              la marcas como entregada, también se marca allá. Los demás cambios
+              hazlos en los dos lados.
             </p>
           ) : (
             draft.status !== "agotado" && (

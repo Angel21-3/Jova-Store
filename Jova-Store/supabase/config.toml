@@ -14,3 +14,7 @@ verify_jwt = false
 [functions.order-customer-email]
 # Called by a database trigger, without a user session.
 verify_jwt = false
+
+[functions.pending-sales-email]
+# Called by a daily database schedule, without a user session.
+verify_jwt = false

@@ -7,6 +7,8 @@ export type QuoteItem = {
   price: number;
   /** Missing in the products that have not been delivered. */
   delivered?: boolean;
+  /** Sale it comes from, which is marked as delivered at the same time. */
+  sale_id?: string;
 };
 
 export type QuotePayment = { date: string; detail: string; amount: number };
@@ -32,7 +34,8 @@ type QuoteAmounts = {
   shipping_cost: number;
 };
 
-export const toCents = (value: number) => Math.round((Number(value) || 0) * 100);
+export const toCents = (value: number) =>
+  Math.round((Number(value) || 0) * 100);
 
 /** Added in cents, so decimals never leave a balance of one cent. */
 export function getQuoteTotals(quote: QuoteAmounts) {
@@ -51,6 +54,29 @@ export function getQuoteTotals(quote: QuoteAmounts) {
     paid: paid / 100,
     balance: Math.max(0, total - paid) / 100,
   };
+}
+
+/** What always stays in favour of the store until a quote is fully paid. */
+export const DELIVERY_MARGIN = 5;
+
+/**
+ * What is delivered cannot be worth more than what was paid, minus the margin.
+ * The database checks the same rule when the quote is saved.
+ */
+export function getDeliveryLimits(quote: {
+  items: Omit<QuoteItem, "name" | "description">[];
+  payments: { amount: number }[];
+  shipping_cost: number;
+}) {
+  const { subtotal, total, paid } = getQuoteTotals(quote);
+  const delivered = getQuoteTotals({
+    items: quote.items.filter((item) => item.delivered),
+    payments: [],
+    shipping_cost: 0,
+  }).total;
+  const limit =
+    total > 0 && paid >= total ? subtotal : Math.max(0, paid - DELIVERY_MARGIN);
+  return { delivered, limit, isOver: toCents(delivered) > toCents(limit) };
 }
 
 /** A quote without prices yet is still pending. */

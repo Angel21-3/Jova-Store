@@ -6,10 +6,12 @@ import { flushSync } from "react-dom";
 import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
 import { downloadQuoteImage } from "../utils/quote-image";
 import {
+  DELIVERY_MARGIN,
   formatLongDate,
   formatMoney,
   formatQuoteDate,
   formatQuoteNumber,
+  getDeliveryLimits,
   getQuoteTotals,
   getToday,
   isQuotePaid,
@@ -43,6 +45,7 @@ type DraftItem = {
   // Only a product that was already saved can be marked as delivered.
   saved: boolean;
   delivered: boolean;
+  saleId?: string;
 };
 type DraftPart = "client" | "items" | "payments";
 type DraftPayment = {
@@ -113,6 +116,7 @@ function toDraft(quote: Quote): Draft {
       price: String(item.price),
       saved: true,
       delivered: Boolean(item.delivered),
+      saleId: item.sale_id,
     })),
     payments: quote.payments.map((payment) => ({
       key: crypto.randomUUID(),
@@ -137,6 +141,7 @@ function toValues(draft: Draft) {
       quantity: Number(item.quantity),
       price: Number(item.price),
       ...(item.delivered ? { delivered: true } : {}),
+      ...(item.saleId ? { sale_id: item.saleId } : {}),
     })),
     payments: draft.payments.map((payment) => ({
       date: payment.date,
@@ -169,6 +174,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   const [part, setPart] = useState<DraftPart>("client");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [blockedKey, setBlockedKey] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     const { data, error } = await supabase
@@ -195,6 +201,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   function openDraft(next: Draft | null) {
     setDraft(next);
     setPayingId(null);
+    setBlockedKey(null);
     // An existing quote is opened to add something to it.
     setPart(next?.id ? "items" : "client");
     setMessage("");
@@ -234,6 +241,21 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
     if (!product) return;
     // A product of the store brings its price, which can still be changed.
     changeItem(item.key, { name: product.name, price: String(product.price) });
+  }
+
+  function toggleDelivered(item: DraftItem) {
+    if (!draft) return;
+    const items = draft.items.map((option) =>
+      option.key === item.key
+        ? { ...option, delivered: !option.delivered }
+        : option,
+    );
+    // Taking a mark away is always possible.
+    const isBlocked =
+      !item.delivered &&
+      getDeliveryLimits(toValues({ ...draft, items })).isOver;
+    setBlockedKey(isBlocked ? item.key : null);
+    if (!isBlocked) change({ items });
   }
 
   async function download(quote: Quote) {
@@ -329,6 +351,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
       setMessage(
         `No se pudo guardar la proforma. ${getErrorMessage(error, NO_PERMISSION)}`,
       );
+      window.scrollTo(0, 0);
       setSaving(false);
       return;
     }
@@ -519,6 +542,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   }
 
   const totals = getQuoteTotals(toValues(draft));
+  const deliveries = getDeliveryLimits(toValues(draft));
   const suggestions = getProductSuggestions(products);
 
   return (
@@ -629,6 +653,20 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
             Escribe cualquier producto bajo pedido. Si ya está en tu tienda,
             elígelo de la lista y se llena el precio.
           </p>
+          {draft.id && totals.total > 0 && (
+            <p className="quote-delivery">
+              Entregado <b>{formatMoney(deliveries.delivered)}</b> · Puede
+              llevarse{" "}
+              <b>
+                {formatMoney(
+                  Math.max(0, deliveries.limit - deliveries.delivered),
+                )}
+              </b>{" "}
+              más
+              {totals.balance > 0 &&
+                ` (sus abonos menos ${formatMoney(DELIVERY_MARGIN)})`}
+            </p>
+          )}
           {draft.items.map((item, index) =>
             !item.open ? (
               <div className="quote-item-line" key={item.key}>
@@ -649,13 +687,19 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
                     type="button"
                     aria-pressed={item.delivered}
                     aria-label={`Entregado: ${item.name}`}
-                    onClick={() =>
-                      changeItem(item.key, { delivered: !item.delivered })
-                    }
+                    onClick={() => toggleDelivered(item)}
                   >
                     <i aria-hidden="true">{item.delivered && "✓"}</i>
                     Entregado
                   </button>
+                )}
+                {blockedKey === item.key && (
+                  <p className="quote-blocked" role="alert">
+                    No puedes entregarlo todavía: ha abonado{" "}
+                    {formatMoney(totals.paid)} y puede llevarse hasta{" "}
+                    {formatMoney(deliveries.limit)}. Ya tiene entregado{" "}
+                    {formatMoney(deliveries.delivered)}.
+                  </p>
                 )}
               </div>
             ) : (
