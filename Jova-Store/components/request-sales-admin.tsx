@@ -4,7 +4,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
 import { getProductStock } from "../utils/inventory";
-import { formatMoney, formatQuoteNumber, getToday } from "../utils/quotes";
+import {
+  formatMoney,
+  formatQuoteNumber,
+  getToday,
+  type Quote,
+  QUOTE_COLUMNS,
+} from "../utils/quotes";
 import {
   formatSaleDay,
   getSalesForQuote,
@@ -20,6 +26,12 @@ import {
   type SaleStatus,
 } from "../utils/request-sales";
 import { normalizeText } from "../utils/text";
+import {
+  getCustomerQuotes,
+  NEW_QUOTE,
+  QuoteLinkForm,
+  QuoteSelect,
+} from "./quote-link";
 import {
   getProductSuggestions,
   type StoreProduct,
@@ -51,6 +63,10 @@ type Draft = {
   price: string;
   cost: string;
   note: string;
+  /** Quote where the sale is added when it is saved. */
+  quote: string;
+  /** Number of the quote where the saved sale already is. */
+  quoteNumber: number | null;
 };
 
 const STATUS_KEYS = Object.keys(SALE_STATUSES) as SaleStatus[];
@@ -96,6 +112,8 @@ const newDraft = (source: SaleSource = "bajo_pedido"): Draft => ({
   price: "",
   cost: "",
   note: "",
+  quote: "",
+  quoteNumber: null,
 });
 
 const toDraft = (sale: RequestSale): Draft => ({
@@ -117,6 +135,8 @@ const toDraft = (sale: RequestSale): Draft => ({
   price: String(sale.price),
   cost: sale.cost === null ? "" : String(sale.cost),
   note: sale.note,
+  quote: "",
+  quoteNumber: sale.quotes?.quote_number ?? null,
 });
 
 const toValues = (draft: Draft) => ({
@@ -144,6 +164,8 @@ export function RequestSalesAdmin({
   onStockChange,
 }: RequestSalesAdminProps) {
   const [sales, setSales] = useState<RequestSale[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [linkingId, setLinkingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<SaleStatus>("por_pedir");
   const [search, setSearch] = useState("");
@@ -154,6 +176,22 @@ export function RequestSalesAdmin({
   const [formKey, setFormKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+
+  const loadQuotes = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("quotes")
+      .select(QUOTE_COLUMNS)
+      .order("quote_number", { ascending: false });
+    if (error) {
+      setMessage(
+        `No se pudieron cargar las proformas. ${getErrorMessage(error)}`,
+      );
+      return [];
+    }
+    const loaded = (data ?? []) as Quote[];
+    setQuotes(loaded);
+    return loaded;
+  }, [supabase]);
 
   const loadAll = useCallback(async () => {
     const loaded: RequestSale[] = [];
@@ -183,7 +221,8 @@ export function RequestSalesAdmin({
     // Load the saved sales when the section opens.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadAll();
-  }, [loadAll]);
+    void loadQuotes();
+  }, [loadAll, loadQuotes]);
 
   function notify(text: string) {
     setMessage(text);
@@ -212,6 +251,16 @@ export function RequestSalesAdmin({
     });
   }
 
+  function chooseQuote(id: string) {
+    const quote = quotes.find((option) => option.id === id);
+    change({
+      quote: id,
+      ...(quote && !draft?.customer.trim()
+        ? { customer: quote.customer_name }
+        : {}),
+    });
+  }
+
   async function saveSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft) return;
@@ -235,6 +284,18 @@ export function RequestSalesAdmin({
       return;
     }
 
+    let quoteMessage = "";
+    let quote = draft.status === "agotado" ? "" : draft.quote;
+    if (quote) {
+      const result = await addToQuote(
+        [data[0].id],
+        quote === NEW_QUOTE ? null : quote,
+      );
+      quoteMessage = ` ${result.message}`;
+      // The next product goes to the same quote, also when it is new.
+      quote = result.quoteId;
+    }
+
     if (addsAnother) {
       // The next product is usually of the same customer and store.
       const { date, customer, store: sameStore } = draft;
@@ -243,6 +304,7 @@ export function RequestSalesAdmin({
         date,
         customer,
         store: sameStore,
+        quote,
       });
     } else {
       openDraft(null);
@@ -250,7 +312,7 @@ export function RequestSalesAdmin({
       setStatus(draft.status);
     }
     setMessage(
-      `${draft.product.trim()} de ${draft.customer.trim()} guardado.${changesStock ? " El stock de la tienda se actualizó." : ""}`,
+      `${draft.product.trim()} de ${draft.customer.trim()} guardado.${changesStock ? " El stock de la tienda se actualizó." : ""}${quoteMessage}`,
     );
     await loadAll();
   }
@@ -282,28 +344,35 @@ export function RequestSalesAdmin({
     if (changesStock) await onStockChange();
   }
 
-  async function createQuote(sale: RequestSale) {
-    const items = getSalesForQuote(sales, sale.customer_name);
-    const list = items.map((item) => `• ${item.product}`).join("\n");
-    const { total } = getSalesTotals(items);
-    if (
-      !window.confirm(
-        `¿Crear una proforma para ${sale.customer_name} con ${countProducts(items.length)} (${formatMoney(total)})?\n\n${list}`,
-      )
-    ) {
-      return;
-    }
-
-    setSaving(true);
-    const { data, error } = await supabase.rpc("create_quote_from_sales", {
-      p_sale_ids: items.map(({ id }) => id),
+  /** Without a quote, a new one is created. */
+  async function addToQuote(saleIds: string[], quoteId: string | null) {
+    const { data, error } = await supabase.rpc("add_sales_to_quote", {
+      p_sale_ids: saleIds,
+      p_quote_id: quoteId,
     });
-    setSaving(false);
-    notify(
-      error
-        ? `No se pudo crear la proforma. ${getErrorMessage(error)}`
-        : `Proforma ${formatQuoteNumber(Number(data))} de ${sale.customer_name} creada. Está en la sección Proformas.`,
-    );
+    const loaded = await loadQuotes();
+    if (error) {
+      return {
+        done: false,
+        quoteId: quoteId ?? "",
+        message: `No se pudo agregar a la proforma. ${getErrorMessage(error)}`,
+      };
+    }
+    const number = formatQuoteNumber(Number(data));
+    return {
+      done: true,
+      quoteId:
+        loaded.find((quote) => quote.quote_number === Number(data))?.id ?? "",
+      message: quoteId
+        ? `Se agregó a la proforma ${number}.`
+        : `Se creó la proforma ${number}.`,
+    };
+  }
+
+  async function linkSales(saleIds: string[], quoteId: string | null) {
+    const { done, message: result } = await addToQuote(saleIds, quoteId);
+    if (done) setLinkingId(null);
+    notify(result);
     await loadAll();
   }
 
@@ -367,6 +436,19 @@ export function RequestSalesAdmin({
       disabled:
         draft.source === "catalogo" && option.detail?.endsWith("Agotado"),
     }));
+    const customers = getUniqueNames([
+      ...sales.map((sale) => sale.customer_name),
+      ...quotes.map((quote) => quote.customer_name),
+    ]).map((name) => {
+      const numbers = getCustomerQuotes(quotes, name).map((quote) =>
+        formatQuoteNumber(quote.quote_number),
+      );
+      return {
+        id: name,
+        name,
+        detail: numbers.length > 0 ? `Proforma ${numbers.join(", ")}` : "",
+      };
+    });
     const toOptions = (names: string[]) =>
       names.map((name) => ({ id: name, name }));
     return (
@@ -407,9 +489,7 @@ export function RequestSalesAdmin({
           <SuggestInput
             label="Cliente"
             value={draft.customer}
-            options={toOptions(
-              getUniqueNames(sales.map((sale) => sale.customer_name)),
-            )}
+            options={customers}
             onChange={(customer) => change({ customer })}
             error={
               draft.customer && draft.customer.trim().length < 2
@@ -420,6 +500,25 @@ export function RequestSalesAdmin({
             autoFocus={!draft.customer}
             required
           />
+          {draft.quoteNumber !== null ? (
+            <p className="admin-promo-example">
+              Ya está en la proforma {formatQuoteNumber(draft.quoteNumber)}. Lo
+              que cambies aquí no cambia la proforma.
+            </p>
+          ) : (
+            draft.status !== "agotado" && (
+              <label>
+                Proforma (opcional)
+                <QuoteSelect
+                  quotes={quotes}
+                  customer={draft.customer}
+                  value={draft.quote}
+                  onChange={chooseQuote}
+                  emptyLabel="No agregar a una proforma"
+                />
+              </label>
+            )
+          )}
           <SuggestInput
             label="Producto"
             // The two kinds have different lists.
@@ -744,7 +843,7 @@ export function RequestSalesAdmin({
                           <button
                             type="button"
                             disabled={saving}
-                            onClick={() => void createQuote(sale)}
+                            onClick={() => setLinkingId(sale.id)}
                           >
                             Pasar a proforma
                           </button>
@@ -763,6 +862,15 @@ export function RequestSalesAdmin({
                           Eliminar
                         </button>
                       </div>
+                      {linkingId === sale.id && !sale.quote_id && (
+                        <QuoteLinkForm
+                          sale={sale}
+                          sales={getSalesForQuote(sales, sale.customer_name)}
+                          quotes={quotes}
+                          onSave={linkSales}
+                          onClose={() => setLinkingId(null)}
+                        />
+                      )}
                     </li>
                   );
                 })}

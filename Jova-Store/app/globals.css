@@ -2223,3 +2223,11 @@ details.admin-shipping-form p { margin: 0; font-size: 13px; }
 .suggest li small { color: var(--muted); font-size: 13px; }
 .suggest-photo { flex: none; width: 48px; height: 48px; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--cream); }
 .suggest-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* Sales that go to a quote */
+.sale-link fieldset { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.sale-link legend { margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 750; }
+.sale-link fieldset label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.sale-link fieldset span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sale-link input[type="checkbox"] { flex: none; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; accent-color: var(--purple); }
+.sale-link select { width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border: 1.5px solid #d3c7de; border-radius: 12px; background: white; font-size: 16px; font-weight: 400; }
