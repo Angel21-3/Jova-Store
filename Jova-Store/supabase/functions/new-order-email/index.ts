@@ -1,7 +1,7 @@
 // Emails the store owner about a new order. The database trigger in
 // 20261227000000_notify_new_orders.sql calls it, so it has no user session.
 // It is safe without one: it only accepts an order id, always writes to the
-// store's own inbox, and sends at most one email per recent order.
+// store's own addresses, and sends at most one email per recent order.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
   type EmailPhotos,
@@ -14,6 +14,7 @@ import {
   orderItemsHtml,
   UUID_PATTERN,
 } from "../_shared/order-email.ts";
+import { getOwnerEmails } from "../_shared/owner-emails.ts";
 import { type InlineImage, sendSmtpEmail } from "../_shared/smtp.ts";
 
 const ADMIN_URL = "https://www.jovastoreec.com/admin#pedidos";
@@ -102,9 +103,8 @@ Deno.serve(async (request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const recipient =
-    Deno.env.get("ORDER_NOTIFICATION_EMAIL") ?? Deno.env.get("WELCOME_SMTP_USER");
-  if (!supabaseUrl || !serviceRoleKey || !recipient) {
+  const recipients = getOwnerEmails();
+  if (!supabaseUrl || !serviceRoleKey || recipients.length === 0) {
     console.error("Falta configuración para avisar de pedidos nuevos.");
     return Response.json({ error: "Falta configuración." }, { status: 500 });
   }
@@ -143,8 +143,7 @@ Deno.serve(async (request) => {
       loadReceipt(supabase, order.receipt_path, orderNumber),
       loadEmailPhotos((items ?? []).map((item) => item.image_url)),
     ]);
-    await sendSmtpEmail({
-      recipient,
+    const email = {
       subject: `Nuevo pedido ${orderNumber}: ${money(order.total)}`,
       html: newOrderEmailHtml(
         orderNumber,
@@ -154,7 +153,23 @@ Deno.serve(async (request) => {
         Boolean(receipt)
       ),
       images: [...photos.values(), ...(receipt ? [receipt] : [])],
-    });
+    };
+    let sent = 0;
+    let lastError: unknown;
+    for (const recipient of recipients) {
+      try {
+        await sendSmtpEmail({ recipient, ...email });
+        sent += 1;
+      } catch (error) {
+        lastError = error;
+        console.error(
+          "No se pudo avisar a una de las direcciones:",
+          error instanceof Error ? error.message : "Error desconocido."
+        );
+      }
+    }
+    // With one delivered, trying again would repeat that email.
+    if (sent === 0) throw lastError;
   } catch (error) {
     console.error(
       "No se pudo avisar del pedido nuevo:",

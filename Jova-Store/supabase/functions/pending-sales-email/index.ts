@@ -4,6 +4,7 @@
 // the store's own addresses, and sends each one a single email per day.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { escapeHtml, money, STORE_URL } from "../_shared/order-email.ts";
+import { getOwnerEmails } from "../_shared/owner-emails.ts";
 import { sendSmtpEmail } from "../_shared/smtp.ts";
 
 type PendingSale = {
@@ -107,19 +108,7 @@ Deno.serve(async (request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  // The other addresses are a secret, because this code is public.
-  const recipients = [
-    ...new Set(
-      [
-        Deno.env.get("ORDER_NOTIFICATION_EMAIL") ??
-          Deno.env.get("WELCOME_SMTP_USER") ??
-          "",
-        ...(Deno.env.get("PENDING_SALES_EXTRA_EMAILS") ?? "").split(","),
-      ]
-        .map((email) => email.trim().toLowerCase())
-        .filter(Boolean)
-    ),
-  ];
+  const recipients = getOwnerEmails();
   if (!supabaseUrl || !serviceRoleKey || recipients.length === 0) {
     console.error("Falta configuración para avisar de lo que falta por pedir.");
     return Response.json({ error: "Falta configuración." }, { status: 500 });
