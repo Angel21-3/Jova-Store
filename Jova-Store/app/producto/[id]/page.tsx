@@ -8,6 +8,7 @@ import {
   getProductStock,
 } from "../../../utils/inventory";
 import { ProductCard } from "../../../components/product-card";
+import { SiteFooter } from "../../../components/site-footer";
 import { SiteHeader } from "../../../components/site-header";
 import { notifyCartChange } from "../../../utils/cart";
 import { productInquiryLink } from "../../../utils/product-inquiry";
@@ -407,6 +408,8 @@ export default function ProductPage() {
           </div>
         </section>
       )}
+
+      <SiteFooter />
 
       <style>{`
         .product-page {

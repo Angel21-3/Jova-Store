@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SiteFooter } from "../../components/site-footer";
 import { SiteHeader } from "../../components/site-header";
 import {
   FREE_SHIPPING_THRESHOLD,
@@ -13,7 +14,7 @@ const WHATSAPP_URL = `https://wa.me/593990343496?text=${encodeURIComponent(
 )}`;
 const STORE_EMAIL = "jovastore.ec@gmail.com";
 
-const SECTIONS = [
+const SECTIONS: { id?: string; title: string; points: string[] }[] = [
   {
     title: "Productos y precios",
     points: [
@@ -45,6 +46,7 @@ const SECTIONS = [
     ],
   },
   {
+    id: "envios",
     title: "Envíos",
     points: [
       `Enviamos a todo Ecuador por Servientrega. El envío cuesta $${SERVIENTREGA_SHIPPING_COST} y es gratis en compras desde $${FREE_SHIPPING_THRESHOLD} en la página.`,
@@ -63,6 +65,7 @@ const SECTIONS = [
     ],
   },
   {
+    id: "cambios",
     title: "Cambios y devoluciones",
     points: [
       "No aceptamos cambios ni devoluciones, salvo en los casos que reconoce la Ley Orgánica de Defensa del Consumidor del Ecuador.",
@@ -100,7 +103,7 @@ export default function TermsPage() {
           actualización: 29 de diciembre de 2026.
         </p>
         {SECTIONS.map((section) => (
-          <section key={section.title}>
+          <section key={section.title} id={section.id}>
             <h2>{section.title}</h2>
             <ul>
               {section.points.map((point) => (
@@ -125,6 +128,7 @@ export default function TermsPage() {
           Volver a la tienda
         </a>
       </article>
+      <SiteFooter />
     </main>
   );
 }
