@@ -1398,7 +1398,11 @@ export default function AdminPage() {
           )}
 
           {section === "ventas" && (
-            <RequestSalesAdmin supabase={supabase} products={products} />
+            <RequestSalesAdmin
+              supabase={supabase}
+              products={products}
+              onStockChange={loadData}
+            />
           )}
 
           {section === "proformas" && (

@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
+import { getProductStock } from "../utils/inventory";
 import { formatMoney, formatQuoteNumber, getToday } from "../utils/quotes";
 import {
   formatSaleDay,
@@ -22,7 +23,14 @@ import { normalizeText } from "../utils/text";
 
 type RequestSalesAdminProps = {
   supabase: SupabaseClient;
-  products: { id: string; name: string; price: number | string }[];
+  products: {
+    id: string;
+    name: string;
+    price: number | string;
+    status: string;
+    stock_quantity?: number;
+  }[];
+  onStockChange: () => Promise<void>;
 };
 
 // Numbers stay as text while they are typed.
@@ -30,6 +38,9 @@ type Draft = {
   id: string | null;
   source: SaleSource;
   status: SaleStatus;
+  productId: string | null;
+  /** What the saved sale already took from the stock of its product. */
+  taken: { productId: string; quantity: number } | null;
   date: string;
   customer: string;
   product: string;
@@ -72,6 +83,8 @@ const newDraft = (source: SaleSource = "bajo_pedido"): Draft => ({
   id: null,
   source,
   status: FIRST_STATUS[source],
+  productId: null,
+  taken: null,
   date: getToday(),
   customer: "",
   product: "",
@@ -87,6 +100,11 @@ const toDraft = (sale: RequestSale): Draft => ({
   id: sale.id,
   source: sale.source,
   status: sale.status,
+  productId: sale.product_id,
+  taken:
+    sale.product_id && sale.status !== "agotado"
+      ? { productId: sale.product_id, quantity: sale.quantity }
+      : null,
   date: sale.sale_date,
   customer: sale.customer_name,
   product: sale.product,
@@ -101,6 +119,7 @@ const toDraft = (sale: RequestSale): Draft => ({
 const toValues = (draft: Draft) => ({
   source: draft.source,
   status: draft.status,
+  product_id: draft.source === "catalogo" ? draft.productId : null,
   sale_date: draft.date,
   customer_name: draft.customer.trim(),
   product: draft.product.trim(),
@@ -119,6 +138,7 @@ const countProducts = (count: number) =>
 export function RequestSalesAdmin({
   supabase,
   products,
+  onStockChange,
 }: RequestSalesAdminProps) {
   const [sales, setSales] = useState<RequestSale[]>([]);
   const [loading, setLoading] = useState(true);
@@ -187,6 +207,16 @@ export function RequestSalesAdmin({
     });
   }
 
+  function chooseProduct(id: string) {
+    const product = products.find((option) => option.id === id);
+    if (!product) return;
+    change({
+      productId: id,
+      product: product.name,
+      price: String(product.price),
+    });
+  }
+
   async function saveSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft) return;
@@ -200,6 +230,9 @@ export function RequestSalesAdmin({
       ? table.update(toValues(draft)).eq("id", draft.id).select("id")
       : table.insert(toValues(draft)).select("id"));
     setSaving(false);
+    // An error can also mean that the stock shown here is old.
+    const changesStock = Boolean(draft.taken || toValues(draft).product_id);
+    if (changesStock) void onStockChange();
     if (error || !data?.length) {
       notify(
         `No se pudo guardar la venta. ${getErrorMessage(error, NO_PERMISSION)}`,
@@ -221,12 +254,17 @@ export function RequestSalesAdmin({
       // Show the section where the sale is now.
       setStatus(draft.status);
     }
-    setMessage(`${draft.product.trim()} de ${draft.customer.trim()} guardado.`);
+    setMessage(
+      `${draft.product.trim()} de ${draft.customer.trim()} guardado.${changesStock ? " El stock de la tienda se actualizó." : ""}`,
+    );
     await loadAll();
   }
 
   async function changeStatus(sale: RequestSale, next: SaleStatus) {
     setMessage("");
+    const changesStock =
+      sale.product_id !== null &&
+      (sale.status === "agotado") !== (next === "agotado");
     const { data, error } = await supabase
       .from("request_sales")
       .update({ status: next })
@@ -243,7 +281,10 @@ export function RequestSalesAdmin({
         item.id === sale.id ? { ...item, status: next } : item,
       ),
     );
-    setMessage(`${sale.product} pasó a ${SALE_STATUSES[next]}.`);
+    setMessage(
+      `${sale.product} pasó a ${SALE_STATUSES[next]}.${changesStock ? " El stock de la tienda se actualizó." : ""}`,
+    );
+    if (changesStock) await onStockChange();
   }
 
   async function createQuote(sale: RequestSale) {
@@ -272,9 +313,14 @@ export function RequestSalesAdmin({
   }
 
   async function deleteSale(sale: RequestSale) {
+    const returnsStock = sale.product_id !== null && sale.status !== "agotado";
     if (
       !window.confirm(
-        `¿Eliminar ${sale.product} de ${sale.customer_name}? No se puede recuperar.`,
+        `¿Eliminar ${sale.product} de ${sale.customer_name}? No se puede recuperar.${
+          returnsStock
+            ? ` Se ${sale.quantity === 1 ? "devolverá 1 unidad" : `devolverán ${sale.quantity} unidades`} al stock de la tienda.`
+            : ""
+        }`,
       )
     ) {
       return;
@@ -292,6 +338,7 @@ export function RequestSalesAdmin({
     }
     setSales((current) => current.filter(({ id }) => id !== sale.id));
     setMessage(`${sale.product} de ${sale.customer_name} eliminado.`);
+    if (returnsStock) await onStockChange();
   }
 
   const notice = message && (
@@ -302,6 +349,20 @@ export function RequestSalesAdmin({
   const stores = getUniqueNames(sales.map((sale) => sale.store));
 
   if (draft) {
+    /** Includes what this sale already took, because it can be changed. */
+    const getAvailable = (product: (typeof products)[number]) =>
+      getProductStock(product) +
+      (draft.taken?.productId === product.id ? draft.taken.quantity : 0);
+    const chosen =
+      draft.source === "catalogo"
+        ? products.find(({ id }) => id === draft.productId)
+        : undefined;
+    const catalog = products
+      .filter(
+        ({ id, status: productStatus }) =>
+          productStatus !== "Bajo pedido" || id === draft.productId,
+      )
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
     return (
       <div className="admin-accounts">
         {notice}
@@ -338,9 +399,13 @@ export function RequestSalesAdmin({
                 key={key}
                 type="button"
                 aria-pressed={draft.source === key}
+                disabled={draft.source === key}
                 onClick={() =>
                   change({
                     source: key,
+                    // The name typed for one kind is not a product of the other.
+                    product: "",
+                    productId: null,
                     // A saved sale keeps the status it already has.
                     ...(draft.id ? {} : { status: FIRST_STATUS[key] }),
                   })
@@ -366,21 +431,45 @@ export function RequestSalesAdmin({
           </label>
           <label>
             Producto
-            <input
-              value={draft.product}
-              onChange={(event) => changeProduct(event.target.value)}
-              list="sale-products"
-              maxLength={120}
-              pattern=".*\S.*"
-              title="Escribe el producto"
-              placeholder={
-                draft.source === "catalogo"
-                  ? "Búscalo por su nombre en tu tienda"
-                  : undefined
-              }
-              autoFocus={!draft.id && Boolean(draft.customer)}
-              required
-            />
+            {draft.source === "catalogo" ? (
+              <select
+                value={draft.productId ?? ""}
+                autoFocus={!draft.id && Boolean(draft.customer)}
+                onChange={(event) => chooseProduct(event.target.value)}
+                // A sale whose product was deleted from the store keeps its name.
+                required={!draft.id || !draft.product}
+              >
+                <option value="" disabled>
+                  {draft.id && draft.product
+                    ? draft.product
+                    : "Elige un producto"}
+                </option>
+                {catalog.map((product) => {
+                  const available = getAvailable(product);
+                  return (
+                    <option
+                      key={product.id}
+                      value={product.id}
+                      disabled={available === 0}
+                    >
+                      {product.name} ·{" "}
+                      {available === 0 ? "agotado" : `quedan ${available}`}
+                    </option>
+                  );
+                })}
+              </select>
+            ) : (
+              <input
+                value={draft.product}
+                onChange={(event) => changeProduct(event.target.value)}
+                list="sale-products"
+                maxLength={120}
+                pattern=".*\S.*"
+                title="Escribe el producto"
+                autoFocus={!draft.id && Boolean(draft.customer)}
+                required
+              />
+            )}
           </label>
           <div className="quote-pair">
             <label>
@@ -412,7 +501,11 @@ export function RequestSalesAdmin({
                 value={draft.quantity}
                 onChange={(event) => change({ quantity: event.target.value })}
                 min={1}
-                max={999}
+                max={
+                  chosen && draft.status !== "agotado"
+                    ? Math.max(1, getAvailable(chosen))
+                    : 999
+                }
                 step={1}
                 required
               />
@@ -445,6 +538,8 @@ export function RequestSalesAdmin({
           <p className="admin-promo-example">
             El precio y el costo son por unidad. El costo es lo que te cuesta a
             ti: solo lo ves tú y sirve para calcular la ganancia.
+            {draft.source === "catalogo" &&
+              " Al guardar, la cantidad se descuenta del stock de tu tienda."}
           </p>
           <div className="quote-pair">
             <label>

@@ -31,12 +31,14 @@ export type RequestSale = {
   cost: number | null;
   note: string;
   status: SaleStatus;
+  /** Only the sales of the catalog have it: they take units from its stock. */
+  product_id: string | null;
   quote_id: string | null;
   quotes: { quote_number: number } | null;
 };
 
 export const SALE_COLUMNS =
-  "id,source,sale_date,customer_name,product,detail,store,quantity,price,cost,note,status,quote_id,quotes(quote_number)";
+  "id,source,sale_date,customer_name,product,detail,store,quantity,price,cost,note,status,product_id,quote_id,quotes(quote_number)";
 
 /** The profit only counts the sales that have a cost. */
 export function getSalesTotals(sales: RequestSale[]) {
