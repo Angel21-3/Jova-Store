@@ -10,6 +10,7 @@ import {
 import { BannersAdmin } from "../../components/banners-admin";
 import { SubscribersAdmin } from "../../components/subscribers-admin";
 import { QuotesAdmin } from "../../components/quotes-admin";
+import { RequestSalesAdmin } from "../../components/request-sales-admin";
 import { PromotionsAdmin } from "../../components/promotions-admin";
 import { PaymentAccountsAdmin } from "../../components/payment-accounts-admin";
 import { createClient } from "../../utils/supabase/client";
@@ -53,6 +54,11 @@ const ADMIN_SECTIONS = {
   pagos: {
     label: "Verificar pagos",
     description: "Revisa los comprobantes y aprueba o rechaza cada pago.",
+  },
+  ventas: {
+    label: "Ventas",
+    description:
+      "Anota lo que vendes bajo pedido o del catálogo, márcalo cuando lo pidas y mira cuánto suma.",
   },
   proformas: {
     label: "Proformas",
@@ -1389,6 +1395,10 @@ export default function AdminPage() {
               categories={categories}
               uploadImage={(file) => uploadImage(file, 1920)}
             />
+          )}
+
+          {section === "ventas" && (
+            <RequestSalesAdmin supabase={supabase} products={products} />
           )}
 
           {section === "proformas" && (

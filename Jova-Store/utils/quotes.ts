@@ -32,7 +32,7 @@ type QuoteAmounts = {
   shipping_cost: number;
 };
 
-const toCents = (value: number) => Math.round((Number(value) || 0) * 100);
+export const toCents = (value: number) => Math.round((Number(value) || 0) * 100);
 
 /** Added in cents, so decimals never leave a balance of one cent. */
 export function getQuoteTotals(quote: QuoteAmounts) {
