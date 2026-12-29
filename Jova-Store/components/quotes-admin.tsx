@@ -19,10 +19,15 @@ import {
   QUOTE_COLUMNS,
 } from "../utils/quotes";
 import { QuotePaymentForm } from "./quote-payment-form";
+import {
+  getProductSuggestions,
+  type StoreProduct,
+  SuggestInput,
+} from "./suggest-input";
 
 type QuotesAdminProps = {
   supabase: SupabaseClient;
-  products: { id: string; name: string; price: number | string }[];
+  products: StoreProduct[];
 };
 
 // Numbers stay as text while they are typed. What was already saved starts
@@ -224,13 +229,11 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
     );
   }
 
-  function changeItemName(item: DraftItem, name: string) {
-    const product = products.find((option) => option.name === name);
-    changeItem(item.key, {
-      name,
-      // A product of the store brings its price, which can still be changed.
-      ...(product ? { price: String(product.price) } : {}),
-    });
+  function chooseProduct(item: DraftItem, id: string) {
+    const product = products.find((option) => option.id === id);
+    if (!product) return;
+    // A product of the store brings its price, which can still be changed.
+    changeItem(item.key, { name: product.name, price: String(product.price) });
   }
 
   async function download(quote: Quote) {
@@ -516,6 +519,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   }
 
   const totals = getQuoteTotals(toValues(draft));
+  const suggestions = getProductSuggestions(products);
 
   return (
     <div className="admin-accounts">
@@ -625,11 +629,6 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
             Escribe cualquier producto bajo pedido. Si ya está en tu tienda,
             elígelo de la lista y se llena el precio.
           </p>
-          <datalist id="quote-products">
-            {products.map((product) => (
-              <option key={product.id} value={product.name} />
-            ))}
-          </datalist>
           {draft.items.map((item, index) =>
             !item.open ? (
               <div className="quote-item-line" key={item.key}>
@@ -663,20 +662,18 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
               <fieldset className="quote-row" key={item.key}>
                 <legend>Producto {index + 1}</legend>
                 <div className="quote-item">
-                  <label>
-                    Nombre
-                    <input
-                      value={item.name}
-                      onChange={(event) =>
-                        changeItemName(item, event.target.value)
-                      }
-                      list="quote-products"
-                      maxLength={120}
-                      // Only a product that was just added starts without a name.
-                      autoFocus={!item.name}
-                      required
-                    />
-                  </label>
+                  <SuggestInput
+                    label="Nombre"
+                    value={item.name}
+                    options={suggestions}
+                    onChange={(name) => changeItem(item.key, { name })}
+                    onChoose={({ id }) => chooseProduct(item, id)}
+                    placeholder="Escribe o busca en tu tienda"
+                    maxLength={120}
+                    // Only a product that was just added starts without a name.
+                    autoFocus={!item.name}
+                    required
+                  />
                   <label>
                     Cantidad
                     <input

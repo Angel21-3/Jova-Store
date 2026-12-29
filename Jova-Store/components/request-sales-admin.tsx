@@ -20,16 +20,15 @@ import {
   type SaleStatus,
 } from "../utils/request-sales";
 import { normalizeText } from "../utils/text";
+import {
+  getProductSuggestions,
+  type StoreProduct,
+  SuggestInput,
+} from "./suggest-input";
 
 type RequestSalesAdminProps = {
   supabase: SupabaseClient;
-  products: {
-    id: string;
-    name: string;
-    price: number | string;
-    status: string;
-    stock_quantity?: number;
-  }[];
+  products: StoreProduct[];
   onStockChange: () => Promise<void>;
 };
 
@@ -39,6 +38,8 @@ type Draft = {
   source: SaleSource;
   status: SaleStatus;
   productId: string | null;
+  /** Name in a sale whose product was deleted from the store. */
+  unlinked: string | null;
   /** What the saved sale already took from the stock of its product. */
   taken: { productId: string; quantity: number } | null;
   date: string;
@@ -84,6 +85,7 @@ const newDraft = (source: SaleSource = "bajo_pedido"): Draft => ({
   source,
   status: FIRST_STATUS[source],
   productId: null,
+  unlinked: null,
   taken: null,
   date: getToday(),
   customer: "",
@@ -101,6 +103,7 @@ const toDraft = (sale: RequestSale): Draft => ({
   source: sale.source,
   status: sale.status,
   productId: sale.product_id,
+  unlinked: sale.product_id ? null : sale.product,
   taken:
     sale.product_id && sale.status !== "agotado"
       ? { productId: sale.product_id, quantity: sale.quantity }
@@ -198,18 +201,10 @@ export function RequestSalesAdmin({
     setDraft((current) => current && { ...current, ...values });
   }
 
-  function changeProduct(name: string) {
-    const product = products.find((option) => option.name === name);
-    change({
-      product: name,
-      // A product of the store brings its price, which can still be changed.
-      ...(product ? { price: String(product.price) } : {}),
-    });
-  }
-
   function chooseProduct(id: string) {
     const product = products.find((option) => option.id === id);
     if (!product) return;
+    // A product of the store brings its price, which can still be changed.
     change({
       productId: id,
       product: product.name,
@@ -350,19 +345,30 @@ export function RequestSalesAdmin({
 
   if (draft) {
     /** Includes what this sale already took, because it can be changed. */
-    const getAvailable = (product: (typeof products)[number]) =>
+    const getAvailable = (product: StoreProduct) =>
       getProductStock(product) +
       (draft.taken?.productId === product.id ? draft.taken.quantity : 0);
     const chosen =
       draft.source === "catalogo"
         ? products.find(({ id }) => id === draft.productId)
         : undefined;
-    const catalog = products
-      .filter(
-        ({ id, status: productStatus }) =>
-          productStatus !== "Bajo pedido" || id === draft.productId,
-      )
-      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    const suggestions = getProductSuggestions(
+      draft.source === "catalogo"
+        ? products.filter(
+            (product) =>
+              product.status !== "Bajo pedido" ||
+              product.id === draft.productId,
+          )
+        : products,
+      getAvailable,
+    ).map((option) => ({
+      ...option,
+      // What is sold out can only be bought on request.
+      disabled:
+        draft.source === "catalogo" && option.detail?.endsWith("Agotado"),
+    }));
+    const toOptions = (names: string[]) =>
+      names.map((name) => ({ id: name, name }));
     return (
       <div className="admin-accounts">
         {notice}
@@ -372,23 +378,6 @@ export function RequestSalesAdmin({
           onSubmit={saveSale}
         >
           <h2>{draft.id ? "Editar venta" : "Anotar venta"}</h2>
-          <datalist id="sale-customers">
-            {getUniqueNames(sales.map((sale) => sale.customer_name)).map(
-              (name) => (
-                <option key={name} value={name} />
-              ),
-            )}
-          </datalist>
-          <datalist id="sale-stores">
-            {stores.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-          <datalist id="sale-products">
-            {products.map((product) => (
-              <option key={product.id} value={product.name} />
-            ))}
-          </datalist>
           <div
             className="quote-tabs sale-kind"
             role="group"
@@ -415,62 +404,49 @@ export function RequestSalesAdmin({
               </button>
             ))}
           </div>
-          <label>
-            Cliente
-            <input
-              value={draft.customer}
-              onChange={(event) => change({ customer: event.target.value })}
-              list="sale-customers"
-              minLength={2}
-              maxLength={120}
-              pattern=".*\S.*\S.*"
-              title="Escribe el nombre del cliente"
-              autoFocus={!draft.customer}
-              required
-            />
-          </label>
-          <label>
-            Producto
-            {draft.source === "catalogo" ? (
-              <select
-                value={draft.productId ?? ""}
-                autoFocus={!draft.id && Boolean(draft.customer)}
-                onChange={(event) => chooseProduct(event.target.value)}
-                // A sale whose product was deleted from the store keeps its name.
-                required={!draft.id || !draft.product}
-              >
-                <option value="" disabled>
-                  {draft.id && draft.product
-                    ? draft.product
-                    : "Elige un producto"}
-                </option>
-                {catalog.map((product) => {
-                  const available = getAvailable(product);
-                  return (
-                    <option
-                      key={product.id}
-                      value={product.id}
-                      disabled={available === 0}
-                    >
-                      {product.name} ·{" "}
-                      {available === 0 ? "agotado" : `quedan ${available}`}
-                    </option>
-                  );
-                })}
-              </select>
-            ) : (
-              <input
-                value={draft.product}
-                onChange={(event) => changeProduct(event.target.value)}
-                list="sale-products"
-                maxLength={120}
-                pattern=".*\S.*"
-                title="Escribe el producto"
-                autoFocus={!draft.id && Boolean(draft.customer)}
-                required
-              />
+          <SuggestInput
+            label="Cliente"
+            value={draft.customer}
+            options={toOptions(
+              getUniqueNames(sales.map((sale) => sale.customer_name)),
             )}
-          </label>
+            onChange={(customer) => change({ customer })}
+            error={
+              draft.customer && draft.customer.trim().length < 2
+                ? "Escribe el nombre del cliente"
+                : ""
+            }
+            maxLength={120}
+            autoFocus={!draft.customer}
+            required
+          />
+          <SuggestInput
+            label="Producto"
+            // The two kinds have different lists.
+            key={draft.source}
+            value={draft.product}
+            options={suggestions}
+            onChange={(product) => change({ product, productId: null })}
+            onChoose={({ id }) => chooseProduct(id)}
+            error={
+              draft.product && !draft.product.trim()
+                ? "Escribe el producto"
+                : draft.source === "catalogo" &&
+                    draft.product &&
+                    !draft.productId &&
+                    draft.product !== draft.unlinked
+                  ? "Elige el producto en la lista"
+                  : ""
+            }
+            placeholder={
+              draft.source === "catalogo"
+                ? "Escribe para buscar en tu tienda"
+                : "Escribe o busca en tu tienda"
+            }
+            maxLength={120}
+            autoFocus={!draft.id && Boolean(draft.customer)}
+            required
+          />
           <div className="quote-pair">
             <label>
               Detalle o talla (opcional)
@@ -481,16 +457,14 @@ export function RequestSalesAdmin({
               />
             </label>
             {draft.source === "bajo_pedido" && (
-              <label>
-                Tienda (opcional)
-                <input
-                  value={draft.store}
-                  onChange={(event) => change({ store: event.target.value })}
-                  list="sale-stores"
-                  placeholder="Dónde lo compras"
-                  maxLength={60}
-                />
-              </label>
+              <SuggestInput
+                label="Tienda (opcional)"
+                value={draft.store}
+                options={toOptions(stores)}
+                onChange={(value) => change({ store: value })}
+                placeholder="Dónde lo compras"
+                maxLength={60}
+              />
             )}
           </div>
           <div className="sale-numbers">
