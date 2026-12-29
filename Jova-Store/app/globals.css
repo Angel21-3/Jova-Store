@@ -2252,3 +2252,41 @@ details.admin-shipping-form p { margin: 0; font-size: 13px; }
 .quote-sum strong { font-size: 22px; line-height: 1.2; }
 .quote-sum button { min-height: 44px; padding: 0 14px; border: 1.5px solid white; border-radius: 10px; background: none; color: white; font-weight: 750; cursor: pointer; }
 .quote-sum button:last-child { background: white; color: var(--purple-dark); }
+
+/* Pages of products */
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 44px; }
+.pagination button { min-width: 44px; height: 44px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 12px; background: white; color: var(--purple-dark); font-size: 16px; font-weight: 750; cursor: pointer; }
+.pagination button:hover:not(:disabled) { border-color: var(--purple); }
+.pagination button[aria-current] { border-color: var(--purple-dark); background: var(--purple-dark); color: white; }
+.pagination button:disabled { opacity: .4; cursor: default; }
+.pagination span { color: var(--muted); }
+@media (max-width: 420px) {
+  .pagination { gap: 4px; }
+  .pagination button { min-width: 40px; padding: 0 4px; }
+}
+#productos { scroll-margin-top: 20px; }
+.admin-product-tools { scroll-margin-top: 90px; }
+
+/* Terms and conditions */
+.terms-page { min-height: 100vh; background: var(--cream); color: var(--ink); }
+.terms { max-width: 760px; margin: auto; padding: 48px 24px 72px; line-height: 1.65; }
+.terms h1 { margin: 0 0 14px; font-size: clamp(30px, 6vw, 44px); line-height: 1.1; }
+.terms > p { margin: 0; color: var(--muted); }
+.terms h2 { margin: 36px 0 10px; font-size: 21px; }
+.terms ul { margin: 0; padding-left: 20px; list-style: disc; }
+.terms li + li { margin-top: 8px; }
+.terms section p { margin: 0; }
+.terms a { color: var(--purple); font-weight: 700; overflow-wrap: anywhere; }
+.terms-page .terms-back { display: inline-block; margin-top: 40px; }
+.terms-notice { color: var(--muted); font-size: 14px; line-height: 1.5; text-align: center; }
+.terms-notice a { color: var(--purple); font-weight: 700; }
+/* Keeps the last links clear of the floating WhatsApp button. */
+@media (max-width: 1300px) { footer { padding-bottom: 96px; } }
+
+/* Estimated arrival in the checkout */
+.checkout-arrival { display: grid; gap: 6px; padding: 16px; border-radius: 14px; background: var(--lavender); }
+.checkout-arrival strong { font-size: 17px; }
+.checkout-arrival span { color: var(--muted); font-size: 14px; }
+.checkout-arrival div { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.checkout-arrival img { width: 60px; height: 60px; border-radius: 10px; background: white; object-fit: contain; }
+.checkout-arrival small { color: var(--muted); font-size: 13px; line-height: 1.45; }

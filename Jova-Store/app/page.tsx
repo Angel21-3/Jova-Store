@@ -11,6 +11,7 @@ import {
 } from "../components/newsletter";
 import { AccountMenu } from "../components/account-menu";
 import { AnnouncementBar } from "../components/announcement-bar";
+import { Pagination } from "../components/pagination";
 import { ProductCard } from "../components/product-card";
 import { createClient } from "../utils/supabase/client";
 import {
@@ -37,6 +38,7 @@ import {
   promotionIncludes,
 } from "../utils/promotions";
 import { productInquiryLink } from "../utils/product-inquiry";
+import { usePagination } from "../utils/pagination";
 import { normalizeText } from "../utils/text";
 
 const WHATSAPP = "593990343496";
@@ -125,6 +127,8 @@ function getCarouselSlides(
 }
 
 const ALL_CATEGORIES = "Todas";
+// Fills whole rows with four columns and with two.
+const PAGE_SIZE = 12;
 
 function scrollToCatalog() {
   document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
@@ -349,6 +353,58 @@ export default function Home() {
     setCategoryFilter(isCategory ? value : ALL_CATEGORIES);
   }
 
+  const visible = useMemo(() => {
+    const query = normalizeText(search);
+
+    const matches = products.filter((product) => {
+      const matchesSearch = normalizeText(
+        [product.name, ...getProductCategories(product)].join(" ")
+      ).includes(query);
+
+      const matchesFilter =
+        filter === "Todos" ||
+        (filter === OFFERS_FILTER && Boolean(product.discount_percent)) ||
+        getProductAvailability(product) === filter;
+      const matchesCategory =
+        categoryFilter === ALL_CATEGORIES ||
+        isInCategory(product, categoryFilter);
+
+      return matchesSearch && matchesFilter && matchesCategory;
+    });
+
+    if (sort === "price-asc") {
+      matches.sort((a, b) => Number(a.price) - Number(b.price));
+    } else if (sort === "price-desc") {
+      matches.sort((a, b) => Number(b.price) - Number(a.price));
+    } else if (sort === "name") {
+      matches.sort((a, b) => a.name.localeCompare(b.name, "es"));
+    }
+
+    return matches;
+  }, [products, search, filter, categoryFilter, sort]);
+
+  const isUnfiltered =
+    !search && filter === "Todos" && categoryFilter === ALL_CATEGORIES;
+  const { page, pageCount, pageItems, setPage } = usePagination(
+    visible,
+    PAGE_SIZE,
+    [search, filter, categoryFilter, sort].join("|")
+  );
+
+  function changePage(next: number) {
+    setPage(next);
+    // Coming back from a product opens the same page. The address does not
+    // keep the filters, so with one it would open other products.
+    window.history.replaceState(
+      {},
+      "",
+      isUnfiltered && sort === "recent" && next > 1
+        ? `/?pagina=${next}`
+        : "/"
+    );
+    document.getElementById("productos")?.scrollIntoView();
+  }
+
   useEffect(() => {
     if (loading) return;
 
@@ -356,16 +412,20 @@ export default function Home() {
     const parameters = new URLSearchParams(window.location.search);
     const query = parameters.get("buscar");
     const category = parameters.get("categoria");
+    const savedPage = Number(parameters.get("pagina"));
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (query) setSearch(query);
     if (category) openFilter(category);
-    if (query || category) scrollToCatalog();
+    if (savedPage > 1 && !query && !category) setPage(savedPage);
+    if (query || category || savedPage > 1) scrollToCatalog();
 
     if (window.location.hash === "#carrito") {
       setCartOpen(true);
       // Reloading the page should not open the cart again.
       window.history.replaceState({}, "", window.location.pathname);
     }
+    // Only what the address had when the page opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
   useEffect(() => {
@@ -475,36 +535,6 @@ export default function Home() {
     0
   );
   const missingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - cartPayable);
-
-  const visible = useMemo(() => {
-    const query = normalizeText(search);
-
-    const matches = products.filter((product) => {
-      const matchesSearch = normalizeText(
-        [product.name, ...getProductCategories(product)].join(" ")
-      ).includes(query);
-
-      const matchesFilter =
-        filter === "Todos" ||
-        (filter === OFFERS_FILTER && Boolean(product.discount_percent)) ||
-        getProductAvailability(product) === filter;
-      const matchesCategory =
-        categoryFilter === ALL_CATEGORIES ||
-        isInCategory(product, categoryFilter);
-
-      return matchesSearch && matchesFilter && matchesCategory;
-    });
-
-    if (sort === "price-asc") {
-      matches.sort((a, b) => Number(a.price) - Number(b.price));
-    } else if (sort === "price-desc") {
-      matches.sort((a, b) => Number(b.price) - Number(a.price));
-    } else if (sort === "name") {
-      matches.sort((a, b) => a.name.localeCompare(b.name, "es"));
-    }
-
-    return matches;
-  }, [products, search, filter, categoryFilter, sort]);
 
   // Without anything in the carousel, the home page keeps its own cover.
   const showHero = !loading && slides.length === 0;
@@ -770,8 +800,8 @@ export default function Home() {
         )}
 
         {!loading && !errorMessage && (
-          <div className="product-grid">
-            {visible.map((product) => {
+          <div className="product-grid" id="productos">
+            {pageItems.map((product) => {
               const availability = getProductAvailability(product);
               const stock = getProductStock(product);
 
@@ -811,6 +841,8 @@ export default function Home() {
             })}
           </div>
         )}
+
+        <Pagination page={page} pageCount={pageCount} onChange={changePage} />
 
         {!loading &&
           !errorMessage &&
@@ -969,6 +1001,8 @@ export default function Home() {
         >
           099 034 3496
         </a>
+
+        <a href="/terminos">Términos y condiciones</a>
 
         <nav className="footer-socials" aria-label="Redes sociales">
           <a

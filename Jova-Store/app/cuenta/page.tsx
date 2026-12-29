@@ -28,6 +28,7 @@ import { formatOrderNumber } from "../../utils/order-number";
 import { orderByWhatsApp } from "../../utils/whatsapp-order";
 import {
   formatShippingCost,
+  getEstimatedArrival,
   getServientregaShippingCost,
 } from "../../utils/shipping";
 
@@ -748,6 +749,7 @@ export default function AccountPage() {
     (sum, item) => sum + Number(item.price) * item.quantity,
     0
   );
+  const cartUnits = cart.reduce((total, item) => total + item.quantity, 0);
   const cartShippingCost = getServientregaShippingCost(cartSubtotal);
   const cartTotal = cartSubtotal + cartShippingCost;
   const cartRegularPrice = cart.reduce(
@@ -1251,6 +1253,30 @@ export default function AccountPage() {
                     {checkoutChannel === "web" && (
                     <>
                     <PaymentInstructions supabase={supabase} total={cartTotal} />
+                    <div className="checkout-arrival">
+                      <strong>
+                        Llegaría más o menos el {getEstimatedArrival()}
+                      </strong>
+                      <span>
+                        {cartUnits === 1 ? "1 artículo" : `${cartUnits} artículos`}
+                      </span>
+                      <div>
+                        {cart.map(
+                          (item) =>
+                            item.image_url && (
+                              <img
+                                key={item.id}
+                                src={item.image_url}
+                                alt={item.name}
+                              />
+                            )
+                        )}
+                      </div>
+                      <small>
+                        Es una fecha estimada, no asegurada. Puede variar según tu
+                        ciudad y Servientrega.
+                      </small>
+                    </div>
                     <label className="receipt-upload">
                       Adjunta la foto de tu comprobante (obligatorio)
                       <input
@@ -1296,6 +1322,13 @@ export default function AccountPage() {
                           ? "Crear pedido y abrir WhatsApp"
                           : "Confirmar pedido"}
                     </button>
+                    <small className="terms-notice">
+                      Al hacer tu pedido aceptas los{" "}
+                      <a href="/terminos" target="_blank">
+                        términos y condiciones
+                      </a>
+                      .
+                    </small>
                   </form>
                 )}
               </section>

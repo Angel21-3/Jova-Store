@@ -22,6 +22,8 @@ import { formatOrderNumber } from "../../utils/order-number";
 import { formatShippingCost } from "../../utils/shipping";
 import { getProductImages } from "../../utils/product-images";
 import { normalizeText } from "../../utils/text";
+import { usePagination } from "../../utils/pagination";
+import { Pagination } from "../../components/pagination";
 import {
   getProductAvailability,
   getProductStock,
@@ -111,6 +113,8 @@ function getSectionFromUrl(): AdminSection {
 
 // Products of a deleted category are moved here.
 const FALLBACK_CATEGORY = "Otros";
+
+const PRODUCTS_PER_PAGE = 12;
 
 type ProductFilter = "all" | "visible" | "hidden" | "sold-out";
 
@@ -221,6 +225,11 @@ export default function AdminPage() {
         (productFilter === "hidden" && !product.visible) ||
         (productFilter === "sold-out" &&
           getProductAvailability(product) === "Agotado"))
+  );
+  const productPages = usePagination(
+    filteredProducts,
+    PRODUCTS_PER_PAGE,
+    `${productQuery}|${productFilter}`
   );
 
   useEffect(() => {
@@ -1471,7 +1480,7 @@ export default function AdminPage() {
           </p>
 
           <div style={styles.productGrid}>
-            {filteredProducts.map((product) => (
+            {productPages.pageItems.map((product) => (
               <article
                 style={{
                   ...styles.productCard,
@@ -1544,6 +1553,17 @@ export default function AdminPage() {
               </article>
             ))}
           </div>
+
+          <Pagination
+            page={productPages.page}
+            pageCount={productPages.pageCount}
+            onChange={(page) => {
+              productPages.setPage(page);
+              document
+                .querySelector(".admin-product-tools")
+                ?.scrollIntoView();
+            }}
+          />
 
           {filteredProducts.length === 0 && (
             <p style={styles.empty}>

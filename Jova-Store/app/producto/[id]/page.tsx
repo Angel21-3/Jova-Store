@@ -232,7 +232,15 @@ export default function ProductPage() {
       <SiteHeader supabase={supabase} />
 
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      <a href="/#catalogo" className="catalog-link">
+      <a
+        href="/#catalogo"
+        className="catalog-link"
+        onClick={(event) => {
+          // Return to the page of the catalog the visitor was on.
+          const page = /\/\?pagina=(\d+)/.exec(document.referrer)?.[1];
+          if (page) event.currentTarget.href = `/?pagina=${page}#catalogo`;
+        }}
+      >
         <span aria-hidden="true">←</span> Volver al catálogo
       </a>
 
