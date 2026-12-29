@@ -2162,10 +2162,6 @@ details.admin-shipping-form p { margin: 0; font-size: 13px; }
 .quote-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fcfaff; color: var(--muted); font-size: 14px; text-align: left; cursor: pointer; }
 .quote-item-line { display: flex; gap: 8px; }
 .quote-item-line .quote-line { flex: 1; width: auto; min-width: 0; }
-.quote-delivered { display: grid; flex: none; justify-items: center; align-content: center; gap: 4px; width: 88px; padding: 6px 4px; border: 1.5px solid #cfc3db; border-radius: 12px; background: white; color: var(--muted); font-size: 13px; font-weight: 750; cursor: pointer; }
-.quote-delivered i { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid currentColor; border-radius: 6px; font-size: 14px; font-style: normal; line-height: 1; }
-.quote-delivered[aria-pressed="true"] { border-color: #13643f; background: #e8f5ee; color: #13643f; }
-.quote-delivered[aria-pressed="true"] i { border-color: #13643f; background: #13643f; color: white; }
 .quote-line span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .quote-line strong { color: var(--ink); font-size: 15px; }
 .quote-line b { flex: none; color: var(--purple); }
@@ -2238,3 +2234,21 @@ details.admin-shipping-form p { margin: 0; font-size: 13px; }
 .quote-blocked { flex: 1 1 100%; margin: 0; padding: 11px 14px; border-radius: 10px; background: #fbdede; color: #7c1d1d; font-size: 14px; font-weight: 650; line-height: 1.45; }
 .quote-delivery { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 .quote-delivery b { color: var(--ink); }
+
+/* Marks of each product and sum of the chosen ones */
+.quote-marks { display: grid; flex: none; gap: 6px; }
+.quote-marks button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 11px; border: 1.5px solid #cfc3db; border-radius: 12px; background: white; color: var(--muted); font-size: 13px; font-weight: 750; cursor: pointer; }
+.quote-marks i, .quote-select i { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 6px; font-size: 13px; font-style: normal; line-height: 1; }
+.quote-marks [aria-pressed="true"] { border-color: #13643f; background: #e8f5ee; color: #13643f; }
+.quote-marks [aria-pressed="true"] i { border-color: #13643f; background: #13643f; color: white; }
+.quote-marks [data-mark="storage"][aria-pressed="true"] { border-color: #8a5200; background: #fff3d9; color: #8a5200; }
+.quote-marks [data-mark="storage"][aria-pressed="true"] i { border-color: #8a5200; background: #8a5200; }
+@media (min-width: 761px) { .quote-marks { grid-auto-flow: column; } }
+.quote-select span { flex: 1; }
+.quote-select[aria-pressed="true"] { border-color: var(--purple); background: var(--lavender); }
+.quote-select[aria-pressed="true"] i { border-color: var(--purple); background: var(--purple); color: white; }
+.quote-sum { position: sticky; z-index: 2; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-radius: 14px; background: var(--purple-dark); color: white; }
+.quote-sum p { display: grid; flex: 1; margin: 0; font-size: 14px; }
+.quote-sum strong { font-size: 22px; line-height: 1.2; }
+.quote-sum button { min-height: 44px; padding: 0 14px; border: 1.5px solid white; border-radius: 10px; background: none; color: white; font-weight: 750; cursor: pointer; }
+.quote-sum button:last-child { background: white; color: var(--purple-dark); }

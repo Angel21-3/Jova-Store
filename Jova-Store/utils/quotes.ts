@@ -7,6 +7,8 @@ export type QuoteItem = {
   price: number;
   /** Missing in the products that have not been delivered. */
   delivered?: boolean;
+  /** It arrived and is kept in the store until the customer takes it. */
+  in_storage?: boolean;
   /** Sale it comes from, which is marked as delivered at the same time. */
   sale_id?: string;
 };

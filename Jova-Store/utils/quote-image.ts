@@ -12,6 +12,7 @@ const PURPLE = "#54258a";
 const LAVENDER = "#e9ddf4";
 const STRIPE = "#faf7fd";
 const GREEN = "#13643f";
+const STORAGE = "#8a5200";
 const WHITE = "#ffffff";
 const MUTED = "#696271";
 const LINE = "#cfc3db";
@@ -286,7 +287,7 @@ function drawQuote(
       ROW,
       name.length * 23 +
         description.length * 20 +
-        (item.delivered ? 22 : 0) +
+        (item.delivered || item.in_storage ? 22 : 0) +
         23,
     );
     if (index % 2) box(LEFT, y, ORDERS_RIGHT - LEFT, height, STRIPE);
@@ -304,6 +305,12 @@ function drawQuote(
         size: 15,
         weight: 750,
         color: GREEN,
+      });
+    } else if (item.in_storage) {
+      text("En bodega", LEFT + 14, lineY, {
+        size: 15,
+        weight: 750,
+        color: STORAGE,
       });
     }
     text(String(item.quantity), quantityX, y + 23, { align: "center" });

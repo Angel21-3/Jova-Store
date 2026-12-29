@@ -32,6 +32,8 @@ type QuotesAdminProps = {
   products: StoreProduct[];
 };
 
+const ITEM_MARKS = { storage: "En bodega", delivered: "Entregado" } as const;
+
 // Numbers stay as text while they are typed. What was already saved starts
 // closed, as one line, so a long quote needs little scrolling.
 type DraftItem = {
@@ -42,11 +44,12 @@ type DraftItem = {
   showDescription: boolean;
   quantity: string;
   price: string;
-  // Only a product that was already saved can be marked as delivered.
+  // Only a product that was already saved can be marked.
   saved: boolean;
-  delivered: boolean;
+  mark: ItemMark | null;
   saleId?: string;
 };
+type ItemMark = keyof typeof ITEM_MARKS;
 type DraftPart = "client" | "items" | "payments";
 type DraftPayment = {
   key: string;
@@ -76,7 +79,7 @@ const newItem = (): DraftItem => ({
   quantity: "1",
   price: "",
   saved: false,
-  delivered: false,
+  mark: null,
 });
 
 const newPayment = (): DraftPayment => ({
@@ -115,7 +118,7 @@ function toDraft(quote: Quote): Draft {
       quantity: String(item.quantity),
       price: String(item.price),
       saved: true,
-      delivered: Boolean(item.delivered),
+      mark: item.delivered ? "delivered" : item.in_storage ? "storage" : null,
       saleId: item.sale_id,
     })),
     payments: quote.payments.map((payment) => ({
@@ -140,7 +143,8 @@ function toValues(draft: Draft) {
       description: item.description.trim(),
       quantity: Number(item.quantity),
       price: Number(item.price),
-      ...(item.delivered ? { delivered: true } : {}),
+      ...(item.mark === "delivered" ? { delivered: true } : {}),
+      ...(item.mark === "storage" ? { in_storage: true } : {}),
       ...(item.saleId ? { sale_id: item.saleId } : {}),
     })),
     payments: draft.payments.map((payment) => ({
@@ -175,6 +179,8 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [blockedKey, setBlockedKey] = useState<string | null>(null);
+  // While it is a list, pressing a product adds it to the sum.
+  const [selectedKeys, setSelectedKeys] = useState<string[] | null>(null);
 
   const loadAll = useCallback(async () => {
     const { data, error } = await supabase
@@ -202,6 +208,7 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
     setDraft(next);
     setPayingId(null);
     setBlockedKey(null);
+    setSelectedKeys(null);
     // An existing quote is opened to add something to it.
     setPart(next?.id ? "items" : "client");
     setMessage("");
@@ -243,19 +250,28 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
     changeItem(item.key, { name: product.name, price: String(product.price) });
   }
 
-  function toggleDelivered(item: DraftItem) {
+  function toggleMark(item: DraftItem, mark: ItemMark) {
     if (!draft) return;
+    const nextMark = item.mark === mark ? null : mark;
     const items = draft.items.map((option) =>
-      option.key === item.key
-        ? { ...option, delivered: !option.delivered }
-        : option,
+      option.key === item.key ? { ...option, mark: nextMark } : option,
     );
-    // Taking a mark away is always possible.
+    // Only what the customer takes home depends on the payments.
     const isBlocked =
-      !item.delivered &&
+      nextMark === "delivered" &&
       getDeliveryLimits(toValues({ ...draft, items })).isOver;
     setBlockedKey(isBlocked ? item.key : null);
     if (!isBlocked) change({ items });
+  }
+
+  function toggleSelected(key: string) {
+    setSelectedKeys(
+      (current) =>
+        current &&
+        (current.includes(key)
+          ? current.filter((option) => option !== key)
+          : [...current, key]),
+    );
   }
 
   async function download(quote: Quote) {
@@ -357,12 +373,27 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
     }
 
     const saved = data[0] as Quote;
+    // What is in storage was already ordered, so it leaves "Por pedir".
+    const storedSales = saved.items.flatMap((item) =>
+      item.in_storage && item.sale_id ? [item.sale_id] : [],
+    );
+    const { error: salesError } = storedSales.length
+      ? await supabase
+          .from("request_sales")
+          .update({ status: "pedido" })
+          .in("id", storedSales)
+          .eq("status", "por_pedir")
+      : { error: null };
     openDraft(null);
     const paid = isQuotePaid(saved);
     // Show the section where the quote is now.
     setShowPaid(paid);
     setMessage(
-      `Proforma ${formatQuoteNumber(saved.quote_number)} guardada${paid ? " en Pagadas" : ""}.`,
+      `Proforma ${formatQuoteNumber(saved.quote_number)} guardada${paid ? " en Pagadas" : ""}.${
+        salesError
+          ? ` Pero lo que está en bodega sigue en "Por pedir" en Ventas. ${getErrorMessage(salesError)}`
+          : ""
+      }`,
     );
     if (downloads) await download(saved);
     await loadAll();
@@ -543,6 +574,20 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
 
   const totals = getQuoteTotals(toValues(draft));
   const deliveries = getDeliveryLimits(toValues(draft));
+  const stored = getQuoteTotals({
+    items: toValues(draft).items.filter((item) => item.in_storage),
+    payments: [],
+    shipping_cost: 0,
+  }).total;
+  const closedItems = draft.items.filter((item) => !item.open);
+  const selectedItems = closedItems.filter((item) =>
+    selectedKeys?.includes(item.key),
+  );
+  const selectedTotal = getQuoteTotals({
+    items: toValues({ ...draft, items: selectedItems }).items,
+    payments: [],
+    shipping_cost: 0,
+  }).total;
   const suggestions = getProductSuggestions(products);
 
   return (
@@ -665,10 +710,51 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
               más
               {totals.balance > 0 &&
                 ` (sus abonos menos ${formatMoney(DELIVERY_MARGIN)})`}
+              {stored > 0 && (
+                <>
+                  {" "}
+                  · En bodega <b>{formatMoney(stored)}</b>
+                </>
+              )}
+            </p>
+          )}
+          {!selectedKeys && closedItems.length > 1 && (
+            <button
+              className="quote-add"
+              type="button"
+              onClick={() => {
+                setBlockedKey(null);
+                setSelectedKeys([]);
+              }}
+            >
+              Sumar productos
+            </button>
+          )}
+          {selectedKeys && (
+            <p className="quote-delivery">
+              Toca los productos que quieres sumar.
             </p>
           )}
           {draft.items.map((item, index) =>
-            !item.open ? (
+            !item.open && selectedKeys ? (
+              <button
+                className="quote-line quote-select"
+                key={item.key}
+                type="button"
+                aria-pressed={selectedKeys.includes(item.key)}
+                onClick={() => toggleSelected(item.key)}
+              >
+                <i aria-hidden="true">
+                  {selectedKeys.includes(item.key) && "✓"}
+                </i>
+                <span>
+                  <strong>{item.name}</strong>
+                  {item.quantity} × {formatMoney(Number(item.price))}
+                  {item.mark && ` · ${ITEM_MARKS[item.mark]}`}
+                </span>
+                <b>{formatMoney(Number(item.price) * Number(item.quantity))}</b>
+              </button>
+            ) : !item.open ? (
               <div className="quote-item-line" key={item.key}>
                 <button
                   className="quote-line"
@@ -682,16 +768,21 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
                   <b>Cambiar</b>
                 </button>
                 {item.saved && (
-                  <button
-                    className="quote-delivered"
-                    type="button"
-                    aria-pressed={item.delivered}
-                    aria-label={`Entregado: ${item.name}`}
-                    onClick={() => toggleDelivered(item)}
-                  >
-                    <i aria-hidden="true">{item.delivered && "✓"}</i>
-                    Entregado
-                  </button>
+                  <div className="quote-marks">
+                    {(Object.keys(ITEM_MARKS) as ItemMark[]).map((mark) => (
+                      <button
+                        type="button"
+                        key={mark}
+                        data-mark={mark}
+                        aria-pressed={item.mark === mark}
+                        aria-label={`${ITEM_MARKS[mark]}: ${item.name}`}
+                        onClick={() => toggleMark(item, mark)}
+                      >
+                        <i aria-hidden="true">{item.mark === mark && "✓"}</i>
+                        {ITEM_MARKS[mark]}
+                      </button>
+                    ))}
+                  </div>
                 )}
                 {blockedKey === item.key && (
                   <p className="quote-blocked" role="alert">
@@ -805,6 +896,33 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
                 </div>
               </fieldset>
             ),
+          )}
+          {selectedKeys && (
+            <div className="quote-sum">
+              <p role="status">
+                {selectedItems.length === 1
+                  ? "1 producto"
+                  : `${selectedItems.length} productos`}
+                <strong>{formatMoney(selectedTotal)}</strong>
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedKeys(
+                    selectedItems.length === closedItems.length
+                      ? []
+                      : closedItems.map(({ key }) => key),
+                  )
+                }
+              >
+                {selectedItems.length === closedItems.length
+                  ? "Ninguno"
+                  : "Todos"}
+              </button>
+              <button type="button" onClick={() => setSelectedKeys(null)}>
+                Listo
+              </button>
+            </div>
           )}
           <button
             className="quote-add"
