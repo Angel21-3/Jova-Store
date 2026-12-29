@@ -1,4 +1,5 @@
 import {
+  formatLongDate,
   formatMoney,
   formatQuoteNumber,
   getQuoteTotals,
@@ -35,15 +36,6 @@ type TextStyle = {
   align?: CanvasTextAlign;
   italic?: boolean;
 };
-
-function formatLongDate(date: string, withYear: boolean) {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("es-EC", {
-    day: "numeric",
-    month: "long",
-    ...(withYear ? { year: "numeric" } : {}),
-  });
-}
 
 /** Draws the quote and returns its height, which depends on its rows. */
 function drawQuote(

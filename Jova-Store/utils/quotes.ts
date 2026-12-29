@@ -38,12 +38,12 @@ const toCents = (value: number) => Math.round((Number(value) || 0) * 100);
 export function getQuoteTotals(quote: QuoteAmounts) {
   const subtotal = quote.items.reduce(
     (sum, item) => sum + toCents(item.price) * (Number(item.quantity) || 0),
-    0
+    0,
   );
   const total = subtotal + toCents(quote.shipping_cost);
   const paid = quote.payments.reduce(
     (sum, payment) => sum + toCents(payment.amount),
-    0
+    0,
   );
   return {
     subtotal: subtotal / 100,
@@ -72,6 +72,16 @@ export function formatQuoteDate(date: string) {
   return date.split("-").reverse().join("/");
 }
 
+/** Turns 2026-12-28 into 28 de diciembre de 2026. */
+export function formatLongDate(date: string, withYear: boolean) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("es-EC", {
+    day: "numeric",
+    month: "long",
+    ...(withYear ? { year: "numeric" } : {}),
+  });
+}
+
 export function getToday() {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -81,7 +91,7 @@ export function getToday() {
 /** Finds by any part of the customer's name, or by number: 3, 0003 or PF0003. */
 export function matchesQuote(
   quote: { customer_name: string; quote_number: number },
-  search: string
+  search: string,
 ) {
   const query = normalizeText(search);
   const number = /^(?:pf\s*)?0*(\d+)$/.exec(query);

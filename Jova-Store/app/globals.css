@@ -2118,7 +2118,20 @@ details.admin-shipping-form p { margin: 0; font-size: 13px; }
 .quote-totals dd { margin: 0; font-weight: 800; }
 .quote-totals div:last-child { padding-top: 8px; border-top: 1px solid #c9b6dd; color: var(--purple-dark); font-size: 19px; font-weight: 850; }
 @media (max-width: 480px) { .quote-pair input { padding-inline: 10px; } }
-.quote-number { justify-self: start; padding: 3px 9px; border-radius: 7px; background: var(--lavender); color: var(--purple-dark); font-size: 13px; }
+.quote-summary { display: grid; flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 16px; min-width: 0; }
+.quote-summary div { display: grid; align-content: start; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.quote-summary div + div { text-align: right; }
+.quote-summary strong { color: var(--purple-dark); font-size: 20px; font-weight: 850; line-height: 1.2; }
+.quote-summary span { color: var(--muted); font-size: 14px; }
+.quote-summary .quote-pending, .quote-summary .quote-paid { font-size: 16px; }
+.quote-summary progress { display: block; grid-column: 1 / -1; width: 100%; height: 9px; overflow: hidden; border: 0; border-radius: 99px; background: #f3dbe6; appearance: none; }
+.quote-summary progress::-webkit-progress-bar { background: #f3dbe6; }
+.quote-summary progress::-webkit-progress-value { background: #5fd0b3; }
+.quote-summary progress::-moz-progress-bar { background: #5fd0b3; }
+@media (min-width: 761px) {
+  .quote-list .admin-account-actions { display: flex; width: 100%; }
+  .quote-list .quote-pay { margin-right: auto; }
+}
 .quote-search { display: grid; gap: 7px; margin-bottom: 18px; font-size: 14px; font-weight: 750; }
 .quote-search input { width: 100%; min-height: 48px; padding: 0 15px; border: 1.5px solid #d3c7de; border-radius: 12px; background: white; font-size: 16px; font-weight: 400; }
 .quote-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-width: 420px; margin-bottom: 18px; padding: 5px; border-radius: 14px; background: var(--lavender); }

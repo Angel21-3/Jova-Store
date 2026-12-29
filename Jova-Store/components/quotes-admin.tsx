@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { getErrorMessage, NO_PERMISSION } from "../utils/error-message";
 import { downloadQuoteImage } from "../utils/quote-image";
 import {
+  formatLongDate,
   formatMoney,
   formatQuoteDate,
   formatQuoteNumber,
@@ -435,24 +436,31 @@ export function QuotesAdmin({ supabase, products }: QuotesAdminProps) {
                   : "No hay proformas pendientes de pago."}
           </p>
         )}
-        <ul className="admin-promo-list">
+        <ul className="admin-promo-list quote-list">
           {visibleQuotes.map((quote) => {
-            const { total, balance } = getQuoteTotals(quote);
+            const { total, paid: paidAmount, balance } = getQuoteTotals(quote);
             const paid = isQuotePaid(quote);
             return (
               <li key={quote.id}>
-                <div className="admin-promo-info">
-                  <b className="quote-number">
-                    {formatQuoteNumber(quote.quote_number)}
-                  </b>
-                  <strong>{quote.customer_name}</strong>
-                  <span>
-                    {formatQuoteDate(quote.quote_date)} · Total{" "}
-                    {formatMoney(total)}
-                  </span>
-                  <span className={paid ? "quote-paid" : "quote-pending"}>
-                    {paid ? "Pagada" : `Debe ${formatMoney(balance)}`}
-                  </span>
+                <div className="quote-summary">
+                  <div>
+                    <strong>{quote.customer_name}</strong>
+                    <span>
+                      {formatQuoteNumber(quote.quote_number)} ·{" "}
+                      {formatLongDate(quote.quote_date, true)}
+                    </span>
+                  </div>
+                  <div>
+                    <strong>{formatMoney(total)}</strong>
+                    <span className={paid ? "quote-paid" : "quote-pending"}>
+                      {paid ? "Pagada" : `Debe ${formatMoney(balance)}`}
+                    </span>
+                  </div>
+                  <progress
+                    value={Math.min(paidAmount, total)}
+                    max={total || 1}
+                    aria-label={`Abonado ${formatMoney(paidAmount)} de ${formatMoney(total)}`}
+                  />
                 </div>
                 <div className="admin-account-actions">
                   {balance > 0 && payingId !== quote.id && (
